@@ -77,6 +77,9 @@ function Router() {
         <Route path="/orders/online" component={OrdersOnline} />
         <Route path="/orders/confirmed" component={OrdersConfirmed} />
         <Route path="/orders/shipments/new" component={() => <IrsaliyeForm />} />
+        <Route path="/orders/shipments/:id/edit">
+          {(params: { id: string }) => <IrsaliyeForm irsaliyeId={Number(params.id)} />}
+        </Route>
         <Route path="/orders/shipments" component={OrdersShipments} />
         <Route path="/orders/invoices" component={OrdersFatura} />
         <Route path="/orders/:id/edit">

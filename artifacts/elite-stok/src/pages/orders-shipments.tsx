@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import {
   Truck, Plus, Loader2, User, MapPin,
-  Link2, CheckCircle2, Clock, XCircle, ChevronRight, X, Warehouse,
+  Link2, CheckCircle2, Clock, XCircle, ChevronRight, X, Warehouse, Pencil,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -29,10 +29,11 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 // ─── Detail Modal ────────────────────────────────────────────────────────────
-function IrsaliyeDetailModal({ irsaliye, onClose, onStatusChange }: {
+function IrsaliyeDetailModal({ irsaliye, onClose, onStatusChange, onEdit }: {
   irsaliye: any;
   onClose: () => void;
   onStatusChange: () => void;
+  onEdit: (id: number) => void;
 }) {
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -172,7 +173,15 @@ function IrsaliyeDetailModal({ irsaliye, onClose, onStatusChange }: {
           {irsaliye.status === "draft" && (
             <div className="p-6">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">İşlemler</h3>
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
+                <button
+                  disabled={saving}
+                  onClick={() => { onClose(); onEdit(irsaliye.id); }}
+                  className="flex items-center gap-2 px-4 py-2.5 border border-border bg-secondary/30 hover:bg-secondary/60 text-white rounded-xl text-sm font-medium transition-colors"
+                >
+                  <Pencil className="w-4 h-4" />
+                  Düzenle
+                </button>
                 <button
                   disabled={saving}
                   onClick={handleConfirm}
@@ -342,8 +351,19 @@ export default function OrdersShipments() {
                   <td className="px-5 py-4 text-xs text-muted-foreground">
                     {new Date(ir.receiptDate).toLocaleDateString("tr-TR")}
                   </td>
-                  <td className="px-5 py-4">
-                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                  <td className="px-5 py-4 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {ir.status === "draft" && (
+                        <button
+                          onClick={e => { e.stopPropagation(); navigate(`/orders/shipments/${ir.id}/edit`); }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-secondary/30 hover:bg-secondary/60 text-white transition-colors"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          Düzenle
+                        </button>
+                      )}
+                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -358,6 +378,7 @@ export default function OrdersShipments() {
           irsaliye={selectedIrsaliye}
           onClose={() => setSelectedIrsaliye(null)}
           onStatusChange={() => setSelectedIrsaliye(null)}
+          onEdit={(id) => navigate(`/orders/shipments/${id}/edit`)}
         />
       )}
     </div>
