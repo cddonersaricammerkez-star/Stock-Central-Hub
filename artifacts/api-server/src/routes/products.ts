@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, productsTable, categoriesTable, suppliersTable, platformCodesTable, warehouseStockTable, warehousesTable, stockMovementsTable, priceHistoryTable } from "@workspace/db";
+import { db, productsTable, categoriesTable, suppliersTable, platformCodesTable, warehouseStockTable, warehousesTable, stockMovementsTable, priceHistoryTable, warehouseReceiptsTable, warehouseReceiptItemsTable } from "@workspace/db";
 import { eq, ilike, and, desc } from "drizzle-orm";
 
 const router = Router();
@@ -335,30 +335,76 @@ router.get("/:id/warehouse-movements", async (req, res) => {
       };
     }).filter(wh => wh.totalIn > 0 || wh.totalOut > 0);
 
-    // Invoice / purchase history: movement type "in" with unit price
-    const purchaseHistory = movements
-      .filter(m => m.movementType === "in" && m.unitPrice)
-      .map(m => ({
-        id: m.id,
-        date: m.createdAt,
-        warehouseId: m.warehouseId,
-        warehouseName: warehouses.find(w => w.id === m.warehouseId)?.name || "-",
-        quantity: m.quantity,
-        unitPrice: m.unitPrice,
-        total: m.unitPrice ? (Number(m.unitPrice) * m.quantity).toFixed(2) : null,
-        referenceNo: m.referenceNo,
-        description: m.description,
-        platform: m.platform,
-      }));
+    // Fetch receipts for this product to know each movement's module
+    // Join warehouse_receipt_items → warehouse_receipts via referenceNo stored in stock_movements
+    const receiptModuleMap: Record<string, { module: string; receiptType: string; entryType: string }> = {};
+    const productReceipts = await db
+      .select({
+        receiptNo: warehouseReceiptsTable.receiptNo,
+        module: warehouseReceiptsTable.module,
+        receiptType: warehouseReceiptsTable.receiptType,
+        entryType: warehouseReceiptsTable.entryType,
+      })
+      .from(warehouseReceiptItemsTable)
+      .innerJoin(warehouseReceiptsTable, eq(warehouseReceiptItemsTable.receiptId, warehouseReceiptsTable.id))
+      .where(eq(warehouseReceiptItemsTable.productId, productId));
+    for (const r of productReceipts) {
+      receiptModuleMap[r.receiptNo] = { module: r.module || "warehouse", receiptType: r.receiptType, entryType: r.entryType };
+    }
 
-    // Weighted average cost from all inbound movements that have a unit price
-    const purchaseWithPrice = movements.filter(m => m.movementType === "in" && m.unitPrice && Number(m.unitPrice) > 0);
+    const mapMovement = (m: typeof movements[0]) => ({
+      id: m.id,
+      date: m.createdAt,
+      warehouseId: m.warehouseId,
+      warehouseName: warehouses.find(w => w.id === m.warehouseId)?.name || "-",
+      quantity: m.quantity,
+      unitPrice: m.unitPrice,
+      total: m.unitPrice ? (Number(m.unitPrice) * m.quantity).toFixed(2) : null,
+      referenceNo: m.referenceNo,
+      description: m.description,
+      platform: m.platform,
+      module: m.referenceNo ? (receiptModuleMap[m.referenceNo]?.module || "warehouse") : "warehouse",
+      receiptType: m.referenceNo ? (receiptModuleMap[m.referenceNo]?.receiptType || "") : "",
+      entryType: m.referenceNo ? (receiptModuleMap[m.referenceNo]?.entryType || "") : "",
+    });
+
+    // Alış faturalar: "in" + has unit price + from stock module (purchase/return, not warehouse transfer)
+    const purchaseHistory = movements
+      .filter(m => {
+        if (m.movementType !== "in" || !m.unitPrice) return false;
+        const info = m.referenceNo ? receiptModuleMap[m.referenceNo] : null;
+        if (!info) return true; // legacy: show if no receipt info
+        // Exclude if this "in" movement is from a warehouse transfer (Transfer Giriş from a CKS receipt)
+        if (info.module === "warehouse" && info.entryType === "transfer") return false;
+        return info.module === "stock";
+      })
+      .map(mapMovement);
+
+    // Satış / stok çıkış belgeleri: "out" + from stock module only
+    const saleHistory = movements
+      .filter(m => {
+        if (m.movementType !== "out") return false;
+        const info = m.referenceNo ? receiptModuleMap[m.referenceNo] : null;
+        if (!info) return false;
+        return info.module === "stock";
+      })
+      .map(mapMovement);
+
+    // Weighted average cost from ALL inbound purchase movements (stock module, with unit price)
+    const purchaseWithPrice = movements.filter(m =>
+      m.movementType === "in" && m.unitPrice && Number(m.unitPrice) > 0 && (() => {
+        const info = m.referenceNo ? receiptModuleMap[m.referenceNo] : null;
+        if (!info) return true;
+        if (info.module === "warehouse" && info.entryType === "transfer") return false;
+        return true;
+      })()
+    );
     const totalQty = purchaseWithPrice.reduce((s, m) => s + m.quantity, 0);
     const totalValue = purchaseWithPrice.reduce((s, m) => s + (Number(m.unitPrice) * m.quantity), 0);
     const averageCost = totalQty > 0 ? (totalValue / totalQty) : null;
     const averageCostCurrency = "TRY";
 
-    res.json({ warehouseSummary, warehouseStocks, movements, purchaseHistory, averageCost, averageCostCurrency });
+    res.json({ warehouseSummary, warehouseStocks, movements, purchaseHistory, saleHistory, averageCost, averageCostCurrency });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Depo hareketleri alınamadı" });

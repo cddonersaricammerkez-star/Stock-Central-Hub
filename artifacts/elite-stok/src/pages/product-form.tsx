@@ -841,63 +841,123 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
 
           {/* ───── FATURALAR ───── */}
           {activeTab === "invoices" && (
-            <div className="flex flex-col gap-4 max-w-5xl">
+            <div className="flex flex-col gap-6 max-w-5xl">
               {mode === "new" ? (
                 <div className="bg-secondary/20 rounded-xl p-8 text-center text-muted-foreground">
                   <Receipt className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                  <p>Ürün kaydedildikten sonra alış geçmişi burada görünecektir.</p>
+                  <p>Ürün kaydedildikten sonra fatura geçmişi burada görünecektir.</p>
                 </div>
               ) : loadingWarehouse ? (
                 <div className="p-8 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" /></div>
-              ) : warehouseData?.purchaseHistory?.length === 0 ? (
-                <div className="bg-secondary/20 rounded-xl p-8 text-center text-muted-foreground">
-                  <Receipt className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                  <p>Bu ürün için fatura/alış kaydı bulunmuyor.</p>
-                </div>
               ) : (
                 <>
-                  {/* Summary stats */}
-                  {warehouseData?.purchaseHistory?.length > 0 && (() => {
-                    const hist = warehouseData.purchaseHistory;
-                    const totalQty = hist.reduce((s: number, h: any) => s + h.quantity, 0);
-                    const totalAmt = hist.reduce((s: number, h: any) => s + Number(h.total || 0), 0);
-                    const avgPrice = hist.length ? (hist.reduce((s: number, h: any) => s + Number(h.unitPrice || 0), 0) / hist.length).toFixed(2) : "0";
-                    return (
-                      <div className="grid grid-cols-3 gap-4">
-                        {[["Toplam Alış Adedi", totalQty, "text-primary"], ["Toplam Tutar", `₺${totalAmt.toFixed(2)}`, "text-emerald-400"], ["Ort. Birim Fiyat", `₺${avgPrice}`, "text-yellow-400"]].map(([label, val, cls]) => (
-                          <div key={label as string} className="bg-secondary/20 border border-border rounded-xl p-4 text-center">
-                            <div className="text-xs text-muted-foreground mb-1">{label}</div>
-                            <div className={`text-xl font-bold ${cls}`}>{val}</div>
-                          </div>
-                        ))}
+                  {/* ── ALIŞ FATURALARI ── */}
+                  <div>
+                    <SectionTitle>Alış Faturaları (Stok Girişleri)</SectionTitle>
+                    {(!warehouseData?.purchaseHistory || warehouseData.purchaseHistory.length === 0) ? (
+                      <div className="mt-3 bg-secondary/20 rounded-xl p-6 text-center text-muted-foreground text-sm">
+                        <p>Bu ürün için alış faturası / stok giriş kaydı bulunmuyor.</p>
                       </div>
-                    );
-                  })()}
-                  <div className="rounded-xl border border-border overflow-hidden">
-                    <table className="w-full text-sm">
-                      <thead className="bg-secondary/60">
-                        <tr>
-                          <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Tarih</th>
-                          <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Depo</th>
-                          <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Miktar</th>
-                          <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Birim Fiyat</th>
-                          <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Toplam</th>
-                          <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Referans</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {warehouseData?.purchaseHistory?.map((h: any) => (
-                          <tr key={h.id} className="hover:bg-secondary/20">
-                            <td className="px-4 py-2.5 text-xs text-muted-foreground">{new Date(h.date).toLocaleDateString("tr-TR")}</td>
-                            <td className="px-4 py-2.5 text-xs">{h.warehouseName}</td>
-                            <td className="px-4 py-2.5 text-right">{h.quantity}</td>
-                            <td className="px-4 py-2.5 text-right">₺{Number(h.unitPrice).toFixed(2)}</td>
-                            <td className="px-4 py-2.5 text-right font-bold text-emerald-400">₺{h.total}</td>
-                            <td className="px-4 py-2.5 text-xs text-muted-foreground">{h.referenceNo || h.description || "-"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    ) : (
+                      <>
+                        {(() => {
+                          const hist = warehouseData.purchaseHistory;
+                          const totalQty = hist.reduce((s: number, h: any) => s + h.quantity, 0);
+                          const totalAmt = hist.reduce((s: number, h: any) => s + Number(h.total || 0), 0);
+                          const avgPrice = hist.length ? (hist.reduce((s: number, h: any) => s + Number(h.unitPrice || 0), 0) / hist.length).toFixed(2) : "0";
+                          return (
+                            <div className="grid grid-cols-3 gap-3 mt-3 mb-3">
+                              {[["Toplam Alış Adedi", totalQty, "text-primary"], ["Toplam Tutar", `₺${totalAmt.toFixed(2)}`, "text-emerald-400"], ["Ort. Birim Fiyat", `₺${avgPrice}`, "text-yellow-400"]].map(([label, val, cls]) => (
+                                <div key={label as string} className="bg-secondary/20 border border-border rounded-xl p-3 text-center">
+                                  <div className="text-xs text-muted-foreground mb-1">{label}</div>
+                                  <div className={`text-lg font-bold ${cls}`}>{val}</div>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
+                        <div className="rounded-xl border border-border overflow-hidden">
+                          <table className="w-full text-sm">
+                            <thead className="bg-secondary/60">
+                              <tr>
+                                <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Tarih</th>
+                                <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Depo</th>
+                                <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Miktar</th>
+                                <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Birim Fiyat</th>
+                                <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Toplam</th>
+                                <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Referans / Fatura No</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                              {warehouseData.purchaseHistory.map((h: any) => (
+                                <tr key={h.id} className="hover:bg-secondary/20">
+                                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{new Date(h.date).toLocaleDateString("tr-TR")}</td>
+                                  <td className="px-4 py-2.5 text-xs">{h.warehouseName}</td>
+                                  <td className="px-4 py-2.5 text-right">{h.quantity}</td>
+                                  <td className="px-4 py-2.5 text-right">₺{Number(h.unitPrice).toFixed(2)}</td>
+                                  <td className="px-4 py-2.5 text-right font-bold text-emerald-400">₺{h.total}</td>
+                                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{h.referenceNo || h.description || "-"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* ── STOK ÇIKIŞ BELGELERİ ── */}
+                  <div>
+                    <SectionTitle>Stok Çıkış Belgeleri</SectionTitle>
+                    {(!warehouseData?.saleHistory || warehouseData.saleHistory.length === 0) ? (
+                      <div className="mt-3 bg-secondary/20 rounded-xl p-6 text-center text-muted-foreground text-sm">
+                        <p>Bu ürün için stok çıkış belgesi bulunmuyor.</p>
+                      </div>
+                    ) : (
+                      <>
+                        {(() => {
+                          const hist = warehouseData.saleHistory;
+                          const totalQty = hist.reduce((s: number, h: any) => s + h.quantity, 0);
+                          const totalAmt = hist.reduce((s: number, h: any) => s + Number(h.total || 0), 0);
+                          return (
+                            <div className="grid grid-cols-2 gap-3 mt-3 mb-3">
+                              {[["Toplam Çıkış Adedi", totalQty, "text-orange-400"], ["Toplam Tutar", `₺${totalAmt.toFixed(2)}`, "text-red-400"]].map(([label, val, cls]) => (
+                                <div key={label as string} className="bg-secondary/20 border border-border rounded-xl p-3 text-center">
+                                  <div className="text-xs text-muted-foreground mb-1">{label}</div>
+                                  <div className={`text-lg font-bold ${cls}`}>{val}</div>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
+                        <div className="rounded-xl border border-border overflow-hidden">
+                          <table className="w-full text-sm">
+                            <thead className="bg-secondary/60">
+                              <tr>
+                                <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Tarih</th>
+                                <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Depo</th>
+                                <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Miktar</th>
+                                <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Birim Fiyat</th>
+                                <th className="px-4 py-3 text-right text-xs text-muted-foreground font-semibold">Toplam</th>
+                                <th className="px-4 py-3 text-left text-xs text-muted-foreground font-semibold">Referans / Fatura No</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                              {warehouseData.saleHistory.map((h: any) => (
+                                <tr key={h.id} className="hover:bg-secondary/20">
+                                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{new Date(h.date).toLocaleDateString("tr-TR")}</td>
+                                  <td className="px-4 py-2.5 text-xs">{h.warehouseName}</td>
+                                  <td className="px-4 py-2.5 text-right">{h.quantity}</td>
+                                  <td className="px-4 py-2.5 text-right">{h.unitPrice ? `₺${Number(h.unitPrice).toFixed(2)}` : "-"}</td>
+                                  <td className="px-4 py-2.5 text-right font-bold text-orange-400">{h.total ? `₺${h.total}` : "-"}</td>
+                                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{h.referenceNo || h.description || "-"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </>
               )}
