@@ -8,10 +8,15 @@ async function getProductWithDetails(productId: number) {
   const [product] = await db.select({
     id: productsTable.id,
     sku: productsTable.sku,
+    barcode: productsTable.barcode,
     name: productsTable.name,
     description: productsTable.description,
     categoryId: productsTable.categoryId,
+    subCategoryId: productsTable.subCategoryId,
     supplierId: productsTable.supplierId,
+    brand: productsTable.brand,
+    model: productsTable.model,
+    color: productsTable.color,
     unit: productsTable.unit,
     purchasePrice: productsTable.purchasePrice,
     salePrice: productsTable.salePrice,
@@ -79,7 +84,12 @@ router.get("/", async (req, res) => {
       name: productsTable.name,
       description: productsTable.description,
       categoryId: productsTable.categoryId,
+      subCategoryId: productsTable.subCategoryId,
       supplierId: productsTable.supplierId,
+      brand: productsTable.brand,
+      model: productsTable.model,
+      color: productsTable.color,
+      barcode: productsTable.barcode,
       unit: productsTable.unit,
       purchasePrice: productsTable.purchasePrice,
       salePrice: productsTable.salePrice,
@@ -127,15 +137,20 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   try {
-    const { sku, name, description, categoryId, supplierId, unit, purchasePrice, salePrice, criticalStockLevel, imageUrl } = req.body;
+    const { sku, barcode, name, description, categoryId, subCategoryId, supplierId, brand, model, color, unit, purchasePrice, salePrice, criticalStockLevel, imageUrl } = req.body;
     if (!sku || !name) return res.status(400).json({ error: "SKU ve isim zorunludur" });
 
     const [product] = await db.insert(productsTable).values({
       sku,
+      barcode: barcode || null,
       name,
       description,
       categoryId: categoryId || null,
+      subCategoryId: subCategoryId || null,
       supplierId: supplierId || null,
+      brand: brand || null,
+      model: model || null,
+      color: color || null,
       unit: unit || "Adet",
       purchasePrice: purchasePrice?.toString(),
       salePrice: salePrice?.toString(),
@@ -166,14 +181,19 @@ router.get("/:id", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const { sku, name, description, categoryId, supplierId, unit, purchasePrice, salePrice, criticalStockLevel, isActive, imageUrl } = req.body;
+    const { sku, barcode, name, description, categoryId, subCategoryId, supplierId, brand, model, color, unit, purchasePrice, salePrice, criticalStockLevel, isActive, imageUrl } = req.body;
 
     await db.update(productsTable).set({
       sku,
+      barcode: barcode || null,
       name,
       description,
       categoryId: categoryId || null,
+      subCategoryId: subCategoryId || null,
       supplierId: supplierId || null,
+      brand: brand || null,
+      model: model || null,
+      color: color || null,
       unit,
       purchasePrice: purchasePrice?.toString(),
       salePrice: salePrice?.toString(),
