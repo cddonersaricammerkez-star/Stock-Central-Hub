@@ -227,16 +227,21 @@ router.post("/", async (req, res) => {
       })
       .returning();
 
+    let insertedItems: any[] = [];
     if (items && items.length > 0) {
-      await db.insert(warehouseReceiptItemsTable).values(
-        items.map((item: any) => ({
-          receiptId: receipt.id,
-          productId: Number(item.productId),
-          quantity: Number(item.quantity),
-          unitPrice: item.unitPrice ? String(item.unitPrice) : null,
-          notes: item.notes || null,
-        }))
-      );
+      insertedItems = items.map((item: any) => ({
+        receiptId: receipt.id,
+        productId: Number(item.productId),
+        quantity: Number(item.quantity),
+        unitPrice: item.unitPrice ? String(item.unitPrice) : null,
+        notes: item.notes || null,
+      }));
+      await db.insert(warehouseReceiptItemsTable).values(insertedItems);
+    }
+
+    // If created directly as confirmed, apply stock changes immediately
+    if (receipt.status === "confirmed" && insertedItems.length > 0) {
+      await applyReceiptStock(receipt, insertedItems);
     }
 
     res.status(201).json(receipt);
