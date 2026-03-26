@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, ordersTable, orderItemsTable, productsTable, warehousesTable } from "@workspace/db";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, sql, or, ilike } from "drizzle-orm";
 
 const router = Router();
 
@@ -52,7 +52,7 @@ async function getOrderWithItems(orderId: number) {
 
 router.get("/", async (req, res) => {
   try {
-    const { status, platform, page = "1", limit = "20" } = req.query;
+    const { status, platform, page = "1", limit = "20", search, onlineOnly } = req.query;
     const pageNum = parseInt(page as string);
     const limitNum = parseInt(limit as string);
     const offset = (pageNum - 1) * limitNum;
@@ -60,6 +60,20 @@ router.get("/", async (req, res) => {
     const conditions = [];
     if (status) conditions.push(eq(ordersTable.status, status as string));
     if (platform) conditions.push(eq(ordersTable.platform, platform as string));
+    if (onlineOnly === "true") {
+      conditions.push(
+        or(
+          eq(ordersTable.platform, "trendyol"),
+          eq(ordersTable.platform, "hepsiburada"),
+          eq(ordersTable.platform, "amazon"),
+          eq(ordersTable.platform, "tsoft")
+        )!
+      );
+    }
+    if (search) {
+      const q = `%${search}%`;
+      conditions.push(or(ilike(ordersTable.customerName, q), ilike(ordersTable.orderNo, q))!);
+    }
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
     const all = await db.select({

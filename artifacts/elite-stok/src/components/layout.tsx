@@ -17,6 +17,11 @@ import {
   Users,
   PackagePlus,
   PackageMinus,
+  Globe,
+  CheckCircle2,
+  Truck,
+  FileText,
+  List,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +35,7 @@ export function Layout({ children }: LayoutProps) {
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
     stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/stock-entries') || location.startsWith('/inventory') || location.startsWith('/critical-stock'),
     depot: location.startsWith('/warehouse-receipts') || location.startsWith('/warehouse-transfers') || location.startsWith('/warehouses'),
+    orders: location.startsWith('/orders'),
     definitions: location.startsWith('/categories') || location.startsWith('/suppliers'),
   });
 
@@ -147,7 +153,13 @@ export function Layout({ children }: LayoutProps) {
           </NavGroup>
 
           {/* Sipariş Yönetimi */}
-          <NavItem href="/orders" icon={ShoppingCart} label="Sipariş Yönetimi" />
+          <NavGroup id="orders" icon={ShoppingCart} label="Sipariş Yönetimi">
+            <NavItem href="/orders" icon={List} label="Siparişler" />
+            <NavItem href="/orders/online" icon={Globe} label="Online Siparişler" isActive={location === "/orders/online"} />
+            <NavItem href="/orders/confirmed" icon={CheckCircle2} label="Onaylanan Siparişler" isActive={location === "/orders/confirmed"} />
+            <NavItem href="/orders/shipments" icon={Truck} label="İrsaliyeler" isActive={location === "/orders/shipments"} />
+            <NavItem href="/orders/invoices" icon={FileText} label="Fatura ve Sevkiyatlar" isActive={location === "/orders/invoices"} />
+          </NavGroup>
           <NavItem href="/reports" icon={BarChart3} label="Raporlar" />
 
           {/* Tanımlar */}

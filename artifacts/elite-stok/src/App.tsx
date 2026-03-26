@@ -15,6 +15,10 @@ import StockEntryForm from "./pages/stock-entry-form";
 import { Inventory, CriticalStock } from "./pages/inventory";
 import Warehouses from "./pages/warehouses";
 import Orders from "./pages/orders";
+import OrdersOnline from "./pages/orders-online";
+import OrdersConfirmed from "./pages/orders-confirmed";
+import OrdersShipments from "./pages/orders-shipments";
+import OrdersFatura from "./pages/orders-fatura";
 import Reports from "./pages/reports";
 import { Categories, Suppliers } from "./pages/definitions";
 import WarehouseReceiptsList from "./pages/warehouse-receipts-list";
@@ -66,7 +70,11 @@ function Router() {
         </Route>
         <Route path="/warehouse-transfers" component={WarehouseTransfers} />
 
-        {/* Diğer */}
+        {/* Siparişler */}
+        <Route path="/orders/online" component={OrdersOnline} />
+        <Route path="/orders/confirmed" component={OrdersConfirmed} />
+        <Route path="/orders/shipments" component={OrdersShipments} />
+        <Route path="/orders/invoices" component={OrdersFatura} />
         <Route path="/orders" component={Orders} />
         <Route path="/reports" component={Reports} />
         <Route path="/categories" component={Categories} />
