@@ -107,7 +107,7 @@ export default function Orders() {
                       {order.items.length} çeşit, toplam {order.items.reduce((acc, curr) => acc + curr.quantity, 0)} ürün
                     </div>
                   </td>
-                  <td className="px-4 py-4 text-right font-bold text-white">₺{order.totalAmount.toFixed(2)}</td>
+                  <td className="px-4 py-4 text-right font-bold text-white">₺{Number(order.totalAmount).toFixed(2)}</td>
                   <td className="px-4 py-4 text-center">{getStatusBadge(order.status)}</td>
                   <td className="px-4 py-4">
                     <select 

@@ -83,7 +83,7 @@ export default function Products() {
                   <td className="px-4 py-3 font-mono text-muted-foreground">{product.sku}</td>
                   <td className="px-4 py-3 font-medium text-white">{product.name}</td>
                   <td className="px-4 py-3 text-muted-foreground">{product.categoryName || '-'}</td>
-                  <td className="px-4 py-3 text-right">{product.salePrice ? `₺${product.salePrice.toFixed(2)}` : '-'}</td>
+                  <td className="px-4 py-3 text-right">{product.salePrice ? `₺${Number(product.salePrice).toFixed(2)}` : '-'}</td>
                   <td className="px-4 py-3 text-right">
                     <span className={`font-bold ${product.currentStock <= product.criticalStockLevel ? 'text-destructive' : 'text-emerald-400'}`}>
                       {product.currentStock} {product.unit}
