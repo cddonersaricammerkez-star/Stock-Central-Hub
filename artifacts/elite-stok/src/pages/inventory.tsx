@@ -1,6 +1,7 @@
 import { useGetInventory, useGetCriticalStock } from "@workspace/api-client-react";
-import { AlertOctagon, Boxes, PackageSearch } from "lucide-react";
+import { AlertOctagon, Boxes, PackageSearch, ExternalLink } from "lucide-react";
 import { useState } from "react";
+import { Link } from "wouter";
 
 export function Inventory() {
   const { data, isLoading } = useGetInventory({});
@@ -80,8 +81,13 @@ export function CriticalStock() {
         {isLoading ? (
           [1,2,3,4].map(i => <div key={i} className="h-40 bg-card rounded-2xl animate-pulse" />)
         ) : data?.map(item => (
-          <div key={item.productId} className="bg-card border border-destructive/30 rounded-2xl shadow-lg shadow-destructive/5 p-5 flex flex-col relative overflow-hidden group">
+          <Link key={item.productId} href={`/products/${item.productId}/edit`}
+            className="bg-card border border-destructive/30 rounded-2xl shadow-lg shadow-destructive/5 p-5 flex flex-col relative overflow-hidden group cursor-pointer hover:border-destructive/60 hover:-translate-y-1 hover:shadow-xl hover:shadow-destructive/10 transition-all duration-200">
             <div className="absolute top-0 left-0 w-1 h-full bg-destructive" />
+            {/* Go to detail indicator */}
+            <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity">
+              <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
+            </div>
             <div className="flex justify-between items-start mb-4">
               <div>
                 <span className="text-xs font-mono text-muted-foreground">{item.sku}</span>
@@ -105,7 +111,7 @@ export function CriticalStock() {
             <div className="mt-3 text-xs text-muted-foreground">
               Açık (Eksik): <strong className="text-red-400">{item.shortage} {item.unit}</strong>
             </div>
-          </div>
+          </Link>
         ))}
         {!isLoading && data?.length === 0 && (
           <div className="col-span-full p-12 bg-card rounded-2xl border border-border flex flex-col items-center justify-center text-center">
