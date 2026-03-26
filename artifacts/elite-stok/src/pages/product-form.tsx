@@ -593,34 +593,47 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
           {activeTab === "pricing" && (
             <div className="flex flex-col gap-6 max-w-3xl">
               <SectionTitle>Satış & Maliyet</SectionTitle>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Field label="Satış Fiyatı">
-                  <div className="flex gap-2">
-                    <select value={form.currency} onChange={e => set("currency", e.target.value)} className={`${selectCls} w-24 flex-shrink-0`}>
-                      {["TRY","USD","EUR","GBP","AED","SAR"].map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                    <input type="number" step="0.01" min="0" value={form.salePrice} onChange={e => set("salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+              {/* ── Satış Fiyatı satırı ── */}
+              <div className="flex items-end gap-3">
+                <div className="w-28 flex-shrink-0">
+                  <label className={labelCls}>Satış Birimi</label>
+                  <select value={form.currency} onChange={e => set("currency", e.target.value)} className={selectCls}>
+                    {["TRY","USD","EUR","GBP","AED","SAR"].map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div className="w-52 flex-shrink-0">
+                  <label className={labelCls}>Satış Fiyatı</label>
+                  <input type="number" step="0.01" min="0" value={form.salePrice} onChange={e => set("salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+                </div>
+                {form.currency !== "TRY" && exchangeRates[form.currency] && form.salePrice && (
+                  <div className="pb-0.5 text-xs text-muted-foreground leading-snug">
+                    ≈ <span className="font-semibold text-primary">₺{(Number(form.salePrice) * exchangeRates[form.currency]).toFixed(2)}</span><br />
+                    <span className="opacity-60">TCMB: 1 {form.currency} = ₺{exchangeRates[form.currency].toFixed(4)}</span>
                   </div>
-                  {form.currency !== "TRY" && exchangeRates[form.currency] && form.salePrice && (
-                    <div className="mt-1.5 text-xs text-muted-foreground">
-                      ≈ <span className="font-semibold text-primary">₺{(Number(form.salePrice) * exchangeRates[form.currency]).toFixed(2)}</span>
-                      <span className="ml-1 opacity-60">(TCMB: 1 {form.currency} = ₺{exchangeRates[form.currency].toFixed(4)})</span>
-                    </div>
-                  )}
-                </Field>
-                <Field label="Ortalama Maliyet">
-                  <div className="flex gap-2">
-                    <div className="w-24 flex-shrink-0 h-10 flex items-center justify-center rounded-lg border border-border bg-secondary/40 text-xs font-mono text-muted-foreground select-none">TRY</div>
-                    <div className={`${inputCls} flex items-center font-bold ${warehouseData?.averageCost != null ? "text-emerald-400" : "text-muted-foreground"} bg-secondary/20 cursor-default select-all`}>
-                      {loadingWarehouse ? "Hesaplanıyor..." : warehouseData?.averageCost != null ? Number(warehouseData.averageCost).toFixed(4) : mode === "new" ? "—" : "Fatura verisi yok"}
-                    </div>
+                )}
+              </div>
+
+              {/* ── Ortalama Maliyet satırı ── */}
+              <div className="flex items-end gap-3">
+                <div className="w-28 flex-shrink-0">
+                  <label className={labelCls}>Maliyet Birimi</label>
+                  <div className="h-10 flex items-center justify-center rounded-lg border border-border bg-secondary/40 text-xs font-mono text-muted-foreground select-none">TRY</div>
+                </div>
+                <div className="w-52 flex-shrink-0">
+                  <label className={labelCls}>Ortalama Maliyet</label>
+                  <div className={`${inputCls} flex items-center font-bold ${warehouseData?.averageCost != null ? "text-emerald-400" : "text-muted-foreground"} bg-secondary/20 cursor-default`}>
+                    {loadingWarehouse ? "Hesaplanıyor..." : warehouseData?.averageCost != null ? Number(warehouseData.averageCost).toFixed(4) : mode === "new" ? "—" : "—"}
                   </div>
-                  <div className="mt-1.5 text-xs text-muted-foreground">
-                    {warehouseData?.averageCost != null
-                      ? `${warehouseData.purchaseHistory?.length || 0} giriş faturasından ağırlıklı ortalama`
-                      : mode === "new" ? "Ürün kaydedildikten sonra gösterilecek" : "Fiyatlı giriş faturası bulunamadı"}
-                  </div>
-                </Field>
+                </div>
+                <div className="pb-0.5 text-xs text-muted-foreground leading-snug">
+                  {warehouseData?.averageCost != null
+                    ? <><span className="font-semibold text-emerald-400">{warehouseData.purchaseHistory?.length || 0} giriş faturası</span><br /><span className="opacity-60">ağırlıklı ortalama alış fiyatı</span></>
+                    : mode === "new" ? <span className="opacity-60">Ürün kaydedildikten sonra gösterilecek</span> : <span className="opacity-60">Fiyatlı giriş faturası bulunamadı</span>}
+                </div>
+              </div>
+
+              {/* ── KDV ve diğerleri ── */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Field label="KDV Oranı (%)">
                   <select value={form.vatRate} onChange={e => set("vatRate", e.target.value)} className={selectCls}>
                     {VAT_RATES.map(r => <option key={r} value={r}>%{r}</option>)}
