@@ -273,6 +273,14 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
   const [priceHistory, setPriceHistory] = useState<any[]>([]);
   const [platformPriceHistory, setPlatformPriceHistory] = useState<Record<string, any[]>>({});
   const [updatingPlatformPrice, setUpdatingPlatformPrice] = useState<Record<string, boolean>>({});
+  const [exchangeRates, setExchangeRates] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    fetch(`${BASE}/api/exchange-rates`)
+      .then(r => r.json())
+      .then(d => { if (d.rates) setExchangeRates(d.rates); })
+      .catch(() => {});
+  }, []);
 
   const [platformCodes, setPlatformCodes] = useState<PlatformCode[]>(
     PLATFORMS.map(p => ({ platform: p.id, platformProductCode: "", platformProductName: "", salePrice: "", commissionRate: "", images: [], description: "" }))
@@ -586,19 +594,27 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
             <div className="flex flex-col gap-6 max-w-3xl">
               <SectionTitle>Satış & Maliyet</SectionTitle>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Field label="Birim Fiyat (Satış)">
+                <Field label="Satış Fiyatı">
                   <div className="flex gap-2">
-                    <select value={form.currency} onChange={e => set("currency", e.target.value)} className={`${selectCls} w-28 flex-shrink-0`}>
+                    <select value={form.currency} onChange={e => set("currency", e.target.value)} className={`${selectCls} w-24 flex-shrink-0`}>
                       {["TRY","USD","EUR","GBP","AED","SAR"].map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                     <input type="number" step="0.01" min="0" value={form.salePrice} onChange={e => set("salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
                   </div>
+                  {form.currency !== "TRY" && exchangeRates[form.currency] && form.salePrice && (
+                    <div className="mt-1.5 text-xs text-muted-foreground">
+                      ≈ <span className="font-semibold text-primary">₺{(Number(form.salePrice) * exchangeRates[form.currency]).toFixed(2)}</span>
+                      <span className="ml-1 opacity-60">(TCMB: 1 {form.currency} = ₺{exchangeRates[form.currency].toFixed(4)})</span>
+                    </div>
+                  )}
                 </Field>
                 <Field label="Maliyet">
                   <input type="number" step="0.01" min="0" value={form.cost} onChange={e => set("cost", e.target.value)} className={inputCls} placeholder="0.00" />
-                </Field>
-                <Field label="Alış Fiyatı">
-                  <input type="number" step="0.01" min="0" value={form.purchasePrice} onChange={e => set("purchasePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+                  {form.currency !== "TRY" && exchangeRates[form.currency] && form.cost && (
+                    <div className="mt-1.5 text-xs text-muted-foreground">
+                      ≈ <span className="font-semibold text-emerald-400">₺{(Number(form.cost) * exchangeRates[form.currency]).toFixed(2)}</span>
+                    </div>
+                  )}
                 </Field>
                 <Field label="KDV Oranı (%)">
                   <select value={form.vatRate} onChange={e => set("vatRate", e.target.value)} className={selectCls}>
@@ -630,24 +646,37 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
               </div>
 
               {/* Summary card */}
-              {(form.salePrice || form.cost || form.vatRate) && (
-                <div className="bg-secondary/30 border border-border rounded-xl p-4 grid grid-cols-3 gap-4 text-center">
-                  <div>
-                    <div className="text-xs text-muted-foreground mb-1">Brüt Satış</div>
-                    <div className="text-lg font-bold text-primary">{form.currency !== "TRY" ? form.currency + " " : "₺"}{form.salePrice ? Number(form.salePrice).toFixed(2) : "0.00"}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-muted-foreground mb-1">KDV'li Satış</div>
-                    <div className="text-lg font-bold text-emerald-400">{form.currency !== "TRY" ? form.currency + " " : "₺"}{form.salePrice && form.vatRate ? (Number(form.salePrice) * (1 + Number(form.vatRate) / 100)).toFixed(2) : "0.00"}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-muted-foreground mb-1">Kar Marjı</div>
-                    <div className={`text-lg font-bold ${form.salePrice && form.cost && Number(form.salePrice) > Number(form.cost) ? 'text-emerald-400' : 'text-destructive'}`}>
-                      {form.salePrice && form.cost ? `%${(((Number(form.salePrice) - Number(form.cost)) / Number(form.salePrice)) * 100).toFixed(1)}` : "-"}
+              {(form.salePrice || form.cost || form.vatRate) && (() => {
+                const isFx = form.currency !== "TRY";
+                const rate = isFx ? (exchangeRates[form.currency] || 0) : 1;
+                const saleTRY = Number(form.salePrice) * rate;
+                const costTRY = Number(form.cost) * rate;
+                const saleFx = Number(form.salePrice);
+                const kdvliTRY = saleTRY * (1 + Number(form.vatRate) / 100);
+                const margin = saleTRY && costTRY ? (((saleTRY - costTRY) / saleTRY) * 100).toFixed(1) : null;
+                const fmt = (v: number, sym: string) => `${sym}${v.toFixed(2)}`;
+                return (
+                  <div className="bg-secondary/30 border border-border rounded-xl p-4 grid grid-cols-3 gap-4 text-center">
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-1">Brüt Satış</div>
+                      <div className="text-lg font-bold text-primary">{isFx ? `${form.currency} ${saleFx.toFixed(2)}` : fmt(saleTRY, "₺")}</div>
+                      {isFx && rate > 0 && <div className="text-xs text-muted-foreground mt-0.5">≈ {fmt(saleTRY, "₺")}</div>}
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-1">KDV'li Satış</div>
+                      <div className="text-lg font-bold text-emerald-400">{fmt(kdvliTRY || 0, "₺")}</div>
+                      {isFx && rate > 0 && <div className="text-xs text-muted-foreground mt-0.5">%{form.vatRate} KDV dahil</div>}
+                    </div>
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-1">Kar Marjı</div>
+                      <div className={`text-lg font-bold ${margin && Number(margin) > 0 ? 'text-emerald-400' : 'text-destructive'}`}>
+                        {margin ? `%${margin}` : "-"}
+                      </div>
+                      {isFx && costTRY > 0 && <div className="text-xs text-muted-foreground mt-0.5">≈ Maliyet ₺{costTRY.toFixed(2)}</div>}
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Ana Fiyat Geçmişi */}
               {mode === "edit" && (

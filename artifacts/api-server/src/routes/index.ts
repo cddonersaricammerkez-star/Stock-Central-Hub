@@ -9,6 +9,7 @@ import categoriesRouter from "./categories";
 import suppliersRouter from "./suppliers";
 import dashboardRouter from "./dashboard";
 import priceHistoryRouter from "./price-history";
+import exchangeRatesRouter from "./exchange-rates";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use("/orders", ordersRouter);
 router.use("/categories", categoriesRouter);
 router.use("/suppliers", suppliersRouter);
 router.use("/dashboard", dashboardRouter);
+router.use("/exchange-rates", exchangeRatesRouter);
 
 export default router;
