@@ -2,7 +2,8 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useListCategories, useListSuppliers, useListWarehouses } from "@workspace/api-client-react";
-import { ArrowLeft, Save, Package, FileText, DollarSign, Warehouse, Receipt, Image as ImageIcon, Globe, Loader2, Plus, X, Bold, Italic, Underline, List, ListOrdered, Link } from "lucide-react";
+import { ArrowLeft, Save, Package, FileText, DollarSign, Warehouse, Receipt, Image as ImageIcon, Globe, Loader2, Plus, X, Bold, Italic, Underline, List, ListOrdered, Link, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import useEmblaCarousel from "embla-carousel-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -49,6 +50,143 @@ function Field({ label, required, children }: { label: string; required?: boolea
     <div>
       <label className={labelCls}>{label}{required && <span className="text-destructive ml-1">*</span>}</label>
       {children}
+    </div>
+  );
+}
+
+// Image Carousel with thumbnails, navigation, and delete
+function ImageCarousel({ images, onRemove, onAdd }: { images: string[]; onRemove: (idx: number) => void; onAdd: (url: string) => void }) {
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: false });
+  const [thumbRef, thumbApi] = useEmblaCarousel({ containScroll: "keepSnaps", dragFree: true });
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [urlInput, setUrlInput] = useState("");
+
+  const onSelect = useCallback(() => {
+    if (!emblaApi) return;
+    const idx = emblaApi.selectedScrollSnap();
+    setSelectedIdx(idx);
+    thumbApi?.scrollTo(idx);
+  }, [emblaApi, thumbApi]);
+
+  useEffect(() => {
+    if (!emblaApi) return;
+    emblaApi.on("select", onSelect);
+    emblaApi.on("reInit", onSelect);
+    return () => { emblaApi.off("select", onSelect); };
+  }, [emblaApi, onSelect]);
+
+  // When images change (added/removed), reinit and jump to last
+  useEffect(() => {
+    emblaApi?.reInit();
+    thumbApi?.reInit();
+    if (images.length > 0) {
+      setTimeout(() => emblaApi?.scrollTo(images.length - 1), 50);
+    }
+  }, [images.length]);
+
+  const scrollTo = (idx: number) => { emblaApi?.scrollTo(idx); };
+
+  const handleAdd = () => {
+    const v = urlInput.trim();
+    if (!v) return;
+    onAdd(v);
+    setUrlInput("");
+  };
+
+  const canPrev = selectedIdx > 0;
+  const canNext = selectedIdx < images.length - 1;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* URL input */}
+      <div className="flex gap-3">
+        <input
+          value={urlInput}
+          onChange={e => setUrlInput(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAdd(); } }}
+          className={`${inputCls} flex-1`}
+          placeholder="https://example.com/urun-resmi.jpg"
+        />
+        <button type="button" onClick={handleAdd}
+          className="px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors flex items-center gap-2 whitespace-nowrap">
+          <Plus className="w-4 h-4" /> Ekle
+        </button>
+      </div>
+
+      {images.length === 0 ? (
+        <div className="bg-secondary/20 rounded-2xl p-12 text-center text-muted-foreground border border-border border-dashed">
+          <ImageIcon className="w-12 h-12 mx-auto mb-3 opacity-25" />
+          <p className="text-sm">Henüz fotoğraf eklenmedi. URL girerek fotoğraf ekleyin.</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {/* Main slide */}
+          <div className="relative group rounded-2xl overflow-hidden border border-border bg-secondary/20" style={{ height: 420 }}>
+            <div ref={emblaRef} className="overflow-hidden h-full">
+              <div className="flex h-full">
+                {images.map((url, idx) => (
+                  <div key={idx} className="min-w-0 shrink-0 grow-0 basis-full h-full flex items-center justify-center bg-black/40">
+                    <img src={url} alt={`Fotoğraf ${idx + 1}`}
+                      className="max-h-full max-w-full object-contain"
+                      onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Nav arrows */}
+            <button onClick={() => scrollTo(selectedIdx - 1)} disabled={!canPrev}
+              className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 bg-black/60 hover:bg-black/80 rounded-full text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button onClick={() => scrollTo(selectedIdx + 1)} disabled={!canNext}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 bg-black/60 hover:bg-black/80 rounded-full text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            {/* Counter + Delete overlay */}
+            <div className="absolute bottom-3 left-0 right-0 flex items-center justify-between px-4 pointer-events-none">
+              <span className="bg-black/70 text-white text-xs px-3 py-1 rounded-full">
+                {selectedIdx + 1} / {images.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemove(selectedIdx)}
+                className="pointer-events-auto bg-destructive/90 hover:bg-destructive text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors opacity-0 group-hover:opacity-100">
+                <Trash2 className="w-3.5 h-3.5" /> Kaldır
+              </button>
+            </div>
+          </div>
+
+          {/* Dot indicators */}
+          {images.length > 1 && (
+            <div className="flex justify-center gap-1.5">
+              {images.map((_, idx) => (
+                <button key={idx} type="button" onClick={() => scrollTo(idx)}
+                  className={`rounded-full transition-all ${selectedIdx === idx ? 'w-6 h-2 bg-primary' : 'w-2 h-2 bg-border hover:bg-muted-foreground'}`}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Thumbnail strip */}
+          {images.length > 1 && (
+            <div ref={thumbRef} className="overflow-hidden">
+              <div className="flex gap-2">
+                {images.map((url, idx) => (
+                  <button key={idx} type="button" onClick={() => scrollTo(idx)}
+                    className={`shrink-0 w-16 h-16 rounded-xl overflow-hidden border-2 transition-all ${selectedIdx === idx ? 'border-primary opacity-100' : 'border-border opacity-50 hover:opacity-80'}`}>
+                    <img src={url} alt="" className="w-full h-full object-cover"
+                      onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -138,7 +276,6 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
   const [warehouseData, setWarehouseData] = useState<any>(null);
   const [loadingWarehouse, setLoadingWarehouse] = useState(false);
   const [activePlatform, setActivePlatform] = useState("trendyol");
-  const [galleryInput, setGalleryInput] = useState("");
 
   const topCategories = categories.filter((c: any) => !c.parentId);
   const subCategories = categories.filter((c: any) => c.parentId && (!form.categoryId || c.parentId === Number(form.categoryId)));
@@ -240,15 +377,6 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
     setPlatformCodes(prev => prev.map(p => p.platform === pid ? { ...p, [field]: value } : p));
   };
 
-  const addGalleryImage = () => {
-    if (!galleryInput.trim()) return;
-    set("images", [...(form.images || []), galleryInput.trim()]);
-    setGalleryInput("");
-  };
-
-  const removeImage = (idx: number) => {
-    set("images", form.images.filter((_: string, i: number) => i !== idx));
-  };
 
   return (
     <div className="flex flex-col h-full">
@@ -611,41 +739,13 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
 
           {/* ───── FOTO GALERİ ───── */}
           {activeTab === "gallery" && (
-            <div className="flex flex-col gap-4 max-w-4xl">
-              <p className="text-sm text-muted-foreground">Ürüne ait fotoğraf URL'lerini ekleyin. Pazaryerlerine aktarılabilir.</p>
-              <div className="flex gap-3">
-                <input
-                  value={galleryInput}
-                  onChange={e => setGalleryInput(e.target.value)}
-                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addGalleryImage(); } }}
-                  className={`${inputCls} flex-1`}
-                  placeholder="https://example.com/urun-resmi.jpg"
-                />
-                <button type="button" onClick={addGalleryImage} className="px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors flex items-center gap-2 whitespace-nowrap">
-                  <Plus className="w-4 h-4" /> Ekle
-                </button>
-              </div>
-              {form.images?.length === 0 && (
-                <div className="bg-secondary/20 rounded-xl p-8 text-center text-muted-foreground">
-                  <ImageIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                  <p>Henüz fotoğraf eklenmedi. URL girerek fotoğraf ekleyin.</p>
-                </div>
-              )}
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {form.images?.map((url: string, idx: number) => (
-                  <div key={idx} className="relative group rounded-xl overflow-hidden border border-border bg-secondary/20 aspect-square">
-                    <img src={url} alt={`Fotoğraf ${idx + 1}`} className="w-full h-full object-cover" onError={e => { (e.target as HTMLImageElement).src = ""; }} />
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <button onClick={() => removeImage(idx)} className="p-2 bg-destructive rounded-full text-white hover:bg-destructive/80 transition-colors">
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                    <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-xs text-muted-foreground p-1 truncate opacity-0 group-hover:opacity-100 transition-opacity">
-                      {url}
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div className="flex flex-col gap-2 max-w-3xl">
+              <p className="text-sm text-muted-foreground mb-2">Ürüne ait fotoğraf URL'lerini ekleyin. Ok tuşları veya thumbnail'lardan gezinebilirsiniz.</p>
+              <ImageCarousel
+                images={form.images || []}
+                onAdd={(url) => set("images", [...(form.images || []), url])}
+                onRemove={(idx) => set("images", form.images.filter((_: string, i: number) => i !== idx))}
+              />
             </div>
           )}
 
@@ -697,38 +797,12 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                     </Field>
 
                     <div>
-                      <label className={labelCls}>Platform Görselleri (URL)</label>
-                      <div className="flex gap-3 mb-3">
-                        <input
-                          id={`img-input-${plat.id}`}
-                          className={`${inputCls} flex-1`}
-                          placeholder="https://cdn.example.com/resim.jpg"
-                        />
-                        <button type="button" onClick={() => {
-                          const inp = document.getElementById(`img-input-${plat.id}`) as HTMLInputElement;
-                          const val = inp.value.trim();
-                          if (!val) return;
-                          updatePlatform(plat.id, "images", [...(pc.images || []), val]);
-                          inp.value = "";
-                        }} className="px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-colors flex items-center gap-2 whitespace-nowrap">
-                          <Plus className="w-4 h-4" /> Ekle
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-3 md:grid-cols-4 gap-3">
-                        {pc.images?.map((url: string, idx: number) => (
-                          <div key={idx} className="relative group aspect-square rounded-xl overflow-hidden border border-border bg-secondary/20">
-                            <img src={url} alt="" className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                              <button onClick={() => updatePlatform(plat.id, "images", pc.images?.filter((_: string, i: number) => i !== idx))} className="p-2 bg-destructive rounded-full text-white">
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                        {(!pc.images || pc.images.length === 0) && (
-                          <div className="col-span-4 text-center text-muted-foreground py-6 bg-secondary/10 rounded-xl text-sm">Görsel eklenmedi</div>
-                        )}
-                      </div>
+                      <label className={labelCls}>Platform Görselleri</label>
+                      <ImageCarousel
+                        images={pc.images || []}
+                        onAdd={(url) => updatePlatform(plat.id, "images", [...(pc.images || []), url])}
+                        onRemove={(idx) => updatePlatform(plat.id, "images", (pc.images || []).filter((_: string, i: number) => i !== idx))}
+                      />
                     </div>
                   </div>
                 );
