@@ -340,7 +340,14 @@ router.get("/:id/warehouse-movements", async (req, res) => {
         platform: m.platform,
       }));
 
-    res.json({ warehouseSummary, movements, purchaseHistory });
+    // Weighted average cost from all inbound movements that have a unit price
+    const purchaseWithPrice = movements.filter(m => m.movementType === "in" && m.unitPrice && Number(m.unitPrice) > 0);
+    const totalQty = purchaseWithPrice.reduce((s, m) => s + m.quantity, 0);
+    const totalValue = purchaseWithPrice.reduce((s, m) => s + (Number(m.unitPrice) * m.quantity), 0);
+    const averageCost = totalQty > 0 ? (totalValue / totalQty) : null;
+    const averageCostCurrency = "TRY";
+
+    res.json({ warehouseSummary, movements, purchaseHistory, averageCost, averageCostCurrency });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Depo hareketleri alınamadı" });

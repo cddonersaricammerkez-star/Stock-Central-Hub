@@ -345,7 +345,7 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
 
   // Load warehouse data when tab is selected
   useEffect(() => {
-    if ((activeTab === "warehouse" || activeTab === "invoices") && productId && mode === "edit") {
+    if ((activeTab === "warehouse" || activeTab === "invoices" || activeTab === "pricing") && productId && mode === "edit") {
       setLoadingWarehouse(true);
       fetch(`${BASE}/api/products/${productId}/warehouse-movements`)
         .then(r => r.json())
@@ -608,13 +608,18 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                     </div>
                   )}
                 </Field>
-                <Field label="Maliyet">
-                  <input type="number" step="0.01" min="0" value={form.cost} onChange={e => set("cost", e.target.value)} className={inputCls} placeholder="0.00" />
-                  {form.currency !== "TRY" && exchangeRates[form.currency] && form.cost && (
-                    <div className="mt-1.5 text-xs text-muted-foreground">
-                      ≈ <span className="font-semibold text-emerald-400">₺{(Number(form.cost) * exchangeRates[form.currency]).toFixed(2)}</span>
+                <Field label="Ortalama Maliyet">
+                  <div className="flex gap-2">
+                    <div className="w-24 flex-shrink-0 h-10 flex items-center justify-center rounded-lg border border-border bg-secondary/40 text-xs font-mono text-muted-foreground select-none">TRY</div>
+                    <div className={`${inputCls} flex items-center font-bold ${warehouseData?.averageCost != null ? "text-emerald-400" : "text-muted-foreground"} bg-secondary/20 cursor-default select-all`}>
+                      {loadingWarehouse ? "Hesaplanıyor..." : warehouseData?.averageCost != null ? Number(warehouseData.averageCost).toFixed(4) : mode === "new" ? "—" : "Fatura verisi yok"}
                     </div>
-                  )}
+                  </div>
+                  <div className="mt-1.5 text-xs text-muted-foreground">
+                    {warehouseData?.averageCost != null
+                      ? `${warehouseData.purchaseHistory?.length || 0} giriş faturasından ağırlıklı ortalama`
+                      : mode === "new" ? "Ürün kaydedildikten sonra gösterilecek" : "Fiyatlı giriş faturası bulunamadı"}
+                  </div>
                 </Field>
                 <Field label="KDV Oranı (%)">
                   <select value={form.vatRate} onChange={e => set("vatRate", e.target.value)} className={selectCls}>
@@ -646,14 +651,14 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
               </div>
 
               {/* Summary card */}
-              {(form.salePrice || form.cost || form.vatRate) && (() => {
+              {(form.salePrice || warehouseData?.averageCost || form.vatRate) && (() => {
                 const isFx = form.currency !== "TRY";
                 const rate = isFx ? (exchangeRates[form.currency] || 0) : 1;
                 const saleTRY = Number(form.salePrice) * rate;
-                const costTRY = Number(form.cost) * rate;
+                const avgCost = warehouseData?.averageCost != null ? Number(warehouseData.averageCost) : null;
                 const saleFx = Number(form.salePrice);
                 const kdvliTRY = saleTRY * (1 + Number(form.vatRate) / 100);
-                const margin = saleTRY && costTRY ? (((saleTRY - costTRY) / saleTRY) * 100).toFixed(1) : null;
+                const margin = saleTRY && avgCost ? (((saleTRY - avgCost) / saleTRY) * 100).toFixed(1) : null;
                 const fmt = (v: number, sym: string) => `${sym}${v.toFixed(2)}`;
                 return (
                   <div className="bg-secondary/30 border border-border rounded-xl p-4 grid grid-cols-3 gap-4 text-center">
@@ -669,10 +674,10 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                     </div>
                     <div>
                       <div className="text-xs text-muted-foreground mb-1">Kar Marjı</div>
-                      <div className={`text-lg font-bold ${margin && Number(margin) > 0 ? 'text-emerald-400' : 'text-destructive'}`}>
-                        {margin ? `%${margin}` : "-"}
+                      <div className={`text-lg font-bold ${margin && Number(margin) > 0 ? 'text-emerald-400' : margin ? 'text-destructive' : 'text-muted-foreground'}`}>
+                        {margin ? `%${margin}` : "—"}
                       </div>
-                      {isFx && costTRY > 0 && <div className="text-xs text-muted-foreground mt-0.5">≈ Maliyet ₺{costTRY.toFixed(2)}</div>}
+                      {avgCost != null && <div className="text-xs text-muted-foreground mt-0.5">Ort. maliyet: ₺{avgCost.toFixed(2)}</div>}
                     </div>
                   </div>
                 );
