@@ -182,8 +182,33 @@ router.get("/:id", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const { status, notes } = req.body;
-    await db.update(ordersTable).set({ status, notes, updatedAt: new Date() }).where(eq(ordersTable.id, id));
+    const { status, notes, platform, customerName, customerAddress, warehouseId, items } = req.body;
+
+    const updateFields: any = { updatedAt: new Date() };
+    if (status !== undefined) updateFields.status = status;
+    if (notes !== undefined) updateFields.notes = notes;
+    if (platform !== undefined) updateFields.platform = platform;
+    if (customerName !== undefined) updateFields.customerName = customerName;
+    if (customerAddress !== undefined) updateFields.customerAddress = customerAddress;
+    if (warehouseId !== undefined) updateFields.warehouseId = warehouseId || null;
+
+    if (items !== undefined && Array.isArray(items)) {
+      let totalAmount = 0;
+      for (const item of items) totalAmount += item.quantity * item.unitPrice;
+      updateFields.totalAmount = totalAmount.toString();
+      await db.delete(orderItemsTable).where(eq(orderItemsTable.orderId, id));
+      if (items.length > 0) {
+        await db.insert(orderItemsTable).values(items.map((item: any) => ({
+          orderId: id,
+          productId: item.productId,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice.toString(),
+          totalPrice: (item.quantity * item.unitPrice).toString(),
+        })));
+      }
+    }
+
+    await db.update(ordersTable).set(updateFields).where(eq(ordersTable.id, id));
     const order = await getOrderWithItems(id);
     if (!order) return res.status(404).json({ error: "Sipariş bulunamadı" });
     res.json(order);

@@ -19,6 +19,7 @@ import OrdersOnline from "./pages/orders-online";
 import OrdersConfirmed from "./pages/orders-confirmed";
 import OrdersShipments from "./pages/orders-shipments";
 import OrdersFatura from "./pages/orders-fatura";
+import OrderForm from "./pages/order-form";
 import Reports from "./pages/reports";
 import { Categories, Suppliers } from "./pages/definitions";
 import WarehouseReceiptsList from "./pages/warehouse-receipts-list";
@@ -71,10 +72,14 @@ function Router() {
         <Route path="/warehouse-transfers" component={WarehouseTransfers} />
 
         {/* Siparişler */}
+        <Route path="/orders/new" component={() => <OrderForm />} />
         <Route path="/orders/online" component={OrdersOnline} />
         <Route path="/orders/confirmed" component={OrdersConfirmed} />
         <Route path="/orders/shipments" component={OrdersShipments} />
         <Route path="/orders/invoices" component={OrdersFatura} />
+        <Route path="/orders/:id/edit">
+          {(params: { id: string }) => <OrderForm orderId={Number(params.id)} />}
+        </Route>
         <Route path="/orders" component={Orders} />
         <Route path="/reports" component={Reports} />
         <Route path="/categories" component={Categories} />

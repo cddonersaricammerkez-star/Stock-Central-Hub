@@ -1,8 +1,10 @@
 import { useState, useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   Search, X, ShoppingBag, ChevronRight, ShoppingCart,
-  MapPin, Package, TrendingUp, Clock, CheckCircle2, Truck, XCircle, Loader2
+  MapPin, Package, TrendingUp, Clock, CheckCircle2, Truck, XCircle, Loader2,
+  Plus, Pencil
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -74,6 +76,7 @@ function OrderDetailModal({ order, onClose, onStatusChange }: {
   onStatusChange: (id: number, status: string) => void;
 }) {
   const qc = useQueryClient();
+  const [, navigate] = useLocation();
   const [saving, setSaving] = useState(false);
 
   const doStatusChange = async (newStatus: string) => {
@@ -105,9 +108,18 @@ function OrderDetailModal({ order, onClose, onStatusChange }: {
             <h2 className="text-xl font-bold text-white">{order.orderNo}</h2>
             <p className="text-sm text-muted-foreground mt-0.5">{new Date(order.createdAt).toLocaleString("tr-TR")}</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-secondary rounded-xl transition-colors">
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => { onClose(); navigate(`/orders/${order.id}/edit`); }}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium border border-border rounded-xl hover:bg-secondary/60 transition-colors"
+            >
+              <Pencil className="w-4 h-4" />
+              Düzenle
+            </button>
+            <button onClick={onClose} className="p-2 hover:bg-secondary rounded-xl transition-colors">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -226,6 +238,7 @@ export default function OrdersListPage({
   hideStatusFilter = false,
 }: OrdersListPageProps) {
   const qc = useQueryClient();
+  const [, navigate] = useLocation();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [platformFilter, setPlatformFilter] = useState<string>("");
@@ -280,8 +293,17 @@ export default function OrdersListPage({
           </h1>
           <p className="text-muted-foreground mt-1">{description}</p>
         </div>
-        {/* Search */}
-        <div className="relative">
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* New Order Button */}
+          <button
+            onClick={() => navigate("/orders/new")}
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold text-sm transition-colors shadow-lg shadow-primary/25"
+          >
+            <Plus className="w-4 h-4" />
+            Yeni Sipariş
+          </button>
+          {/* Search */}
+          <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
@@ -295,6 +317,7 @@ export default function OrdersListPage({
               <X className="w-3.5 h-3.5 text-muted-foreground hover:text-white" />
             </button>
           )}
+          </div>
         </div>
       </div>
 
