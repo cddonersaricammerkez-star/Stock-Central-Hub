@@ -38,6 +38,13 @@ function IrsaliyeDetailModal({ irsaliye, onClose, onStatusChange, onEdit }: {
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
 
+  // Fetch full receipt details including items
+  const { data: fullData, isLoading: detailLoading } = useQuery<any>({
+    queryKey: ["irsaliye-modal-detail", irsaliye.id],
+    queryFn: () => fetch(`${BASE}/api/warehouse-receipts/${irsaliye.id}`).then(r => r.json()),
+  });
+  const detail = fullData ?? irsaliye;
+
   const handleConfirm = async () => {
     setSaving(true);
     try {
@@ -101,26 +108,26 @@ function IrsaliyeDetailModal({ irsaliye, onClose, onStatusChange, onEdit }: {
 
         <div className="flex-1 overflow-y-auto">
           {/* Customer */}
-          {(irsaliye.customerName || irsaliye.customerAddress) && (
+          {(detail.customerName || detail.customerAddress || detail.warehouseName) && (
             <div className="p-6 border-b border-border">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Alıcı Bilgileri</h3>
               <div className="flex flex-col gap-1.5">
-                {irsaliye.customerName && (
+                {detail.customerName && (
                   <div className="flex items-center gap-2">
                     <User className="w-4 h-4 text-primary" />
-                    <span className="font-semibold text-white">{irsaliye.customerName}</span>
+                    <span className="font-semibold text-white">{detail.customerName}</span>
                   </div>
                 )}
-                {irsaliye.warehouseName && (
+                {detail.warehouseName && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Warehouse className="w-4 h-4" />
-                    <span>Çıkış Deposu: {irsaliye.warehouseName}</span>
+                    <span>Çıkış Deposu: {detail.warehouseName}</span>
                   </div>
                 )}
-                {irsaliye.customerAddress && (
+                {detail.customerAddress && (
                   <div className="flex items-start gap-2 text-sm text-muted-foreground">
                     <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                    <span>{irsaliye.customerAddress}</span>
+                    <span>{detail.customerAddress}</span>
                   </div>
                 )}
               </div>
@@ -129,43 +136,74 @@ function IrsaliyeDetailModal({ irsaliye, onClose, onStatusChange, onEdit }: {
 
           {/* Items */}
           <div className="p-6 border-b border-border">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Sevk Kalemleri</h3>
-            <div className="rounded-xl border border-border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-secondary/60">
-                  <tr>
-                    <th className="px-4 py-2.5 text-left text-xs text-muted-foreground font-semibold">Ürün</th>
-                    <th className="px-4 py-2.5 text-right text-xs text-muted-foreground font-semibold">Miktar</th>
-                    <th className="px-4 py-2.5 text-right text-xs text-muted-foreground font-semibold">Birim</th>
-                    <th className="px-4 py-2.5 text-right text-xs text-muted-foreground font-semibold">Toplam</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {irsaliye.items?.map((item: any) => (
-                    <tr key={item.id} className="hover:bg-secondary/20">
-                      <td className="px-4 py-2.5">
-                        <div className="font-medium text-white">{item.productName}</div>
-                        <div className="text-xs text-muted-foreground font-mono">{item.sku}</div>
-                      </td>
-                      <td className="px-4 py-2.5 text-right">{item.quantity}</td>
-                      <td className="px-4 py-2.5 text-right text-muted-foreground">
-                        {item.unitPrice ? `₺${Number(item.unitPrice).toFixed(2)}` : "—"}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-bold text-primary">
-                        {item.unitPrice ? `₺${(item.quantity * Number(item.unitPrice)).toFixed(2)}` : "—"}
-                      </td>
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center justify-between">
+              <span>Sevk Kalemleri</span>
+              {!detailLoading && detail.items && (
+                <span className="text-xs font-normal text-muted-foreground bg-secondary/60 px-2 py-0.5 rounded-md">
+                  {detail.items.length} kalem · {detail.items.reduce((s: number, i: any) => s + i.quantity, 0)} adet
+                </span>
+              )}
+            </h3>
+
+            {detailLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-secondary/60">
+                    <tr>
+                      <th className="px-4 py-2.5 text-left text-xs text-muted-foreground font-semibold">Ürün</th>
+                      <th className="px-4 py-2.5 text-left text-xs text-muted-foreground font-semibold">SKU</th>
+                      <th className="px-4 py-2.5 text-right text-xs text-muted-foreground font-semibold">Miktar</th>
+                      <th className="px-4 py-2.5 text-right text-xs text-muted-foreground font-semibold">Birim Fiyat</th>
+                      <th className="px-4 py-2.5 text-right text-xs text-muted-foreground font-semibold">Toplam</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {(detail.items ?? []).length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground text-sm">
+                          Kalem bulunamadı
+                        </td>
+                      </tr>
+                    ) : (detail.items ?? []).map((item: any, idx: number) => (
+                      <tr key={item.id ?? idx} className="hover:bg-secondary/20 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="font-medium text-white">{item.productName}</div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground font-mono">{item.sku ?? item.productSku ?? "—"}</td>
+                        <td className="px-4 py-3 text-right font-bold text-white">{item.quantity}</td>
+                        <td className="px-4 py-3 text-right text-muted-foreground">
+                          {item.unitPrice ? `₺${Number(item.unitPrice).toFixed(2)}` : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right font-bold text-primary">
+                          {item.unitPrice ? `₺${(item.quantity * Number(item.unitPrice)).toFixed(2)}` : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  {(detail.items ?? []).some((i: any) => i.unitPrice) && (
+                    <tfoot className="bg-secondary/30 border-t border-border">
+                      <tr>
+                        <td colSpan={4} className="px-4 py-3 text-right text-sm font-semibold text-muted-foreground">Toplam</td>
+                        <td className="px-4 py-3 text-right font-extrabold text-primary text-base">
+                          ₺{(detail.items ?? []).reduce((s: number, i: any) => s + i.quantity * (i.unitPrice ? Number(i.unitPrice) : 0), 0).toFixed(2)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Notes */}
-          {irsaliye.notes && (
+          {detail.notes && (
             <div className="px-6 py-4 border-b border-border">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Notlar</h3>
-              <p className="text-sm text-muted-foreground">{irsaliye.notes}</p>
+              <p className="text-sm text-muted-foreground">{detail.notes}</p>
             </div>
           )}
 
