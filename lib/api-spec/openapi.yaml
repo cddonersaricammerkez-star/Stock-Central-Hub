@@ -1,22 +1,35 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: EliteStok Yönetim API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: products
+    description: Stok Kartları (Ürünler)
+  - name: stock-movements
+    description: Stok Hareketleri (Giriş/Çıkış)
+  - name: warehouses
+    description: Depo Yönetimi
+  - name: orders
+    description: Sipariş Yönetimi
+  - name: categories
+    description: Kategoriler
+  - name: suppliers
+    description: Tedarikçiler
+  - name: dashboard
+    description: Dashboard istatistikleri
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +37,614 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Dashboard istatistikleri
+      responses:
+        "200":
+          description: Dashboard istatistikleri
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: Stok kartlarını listele
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: categoryId
+          in: query
+          schema:
+            type: integer
+        - name: warehouseId
+          in: query
+          schema:
+            type: integer
+        - name: criticalOnly
+          in: query
+          schema:
+            type: boolean
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Ürün listesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Yeni stok kartı oluştur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+      responses:
+        "201":
+          description: Oluşturulan ürün
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Stok kartı detayı
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ürün detayı
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Bulunamadı
+    put:
+      operationId: updateProduct
+      tags: [products]
+      summary: Stok kartı güncelle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+      responses:
+        "200":
+          description: Güncellenen ürün
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Stok kartı sil
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Silindi
+
+  /products/{id}/platform-codes:
+    get:
+      operationId: getProductPlatformCodes
+      tags: [products]
+      summary: Ürünün platform kodlarını getir
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Platform kodları
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlatformCode"
+    post:
+      operationId: upsertProductPlatformCodes
+      tags: [products]
+      summary: Platform kodlarını kaydet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/UpsertPlatformCodeRequest"
+      responses:
+        "200":
+          description: Kaydedilen platform kodları
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlatformCode"
+
+  /stock-movements:
+    get:
+      operationId: listStockMovements
+      tags: [stock-movements]
+      summary: Stok hareketlerini listele
+      parameters:
+        - name: productId
+          in: query
+          schema:
+            type: integer
+        - name: warehouseId
+          in: query
+          schema:
+            type: integer
+        - name: movementType
+          in: query
+          schema:
+            type: string
+            enum: [in, out]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Stok hareketi listesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovementListResponse"
+    post:
+      operationId: createStockMovement
+      tags: [stock-movements]
+      summary: Stok hareketi oluştur (giriş veya çıkış)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStockMovementRequest"
+      responses:
+        "201":
+          description: Oluşturulan stok hareketi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovement"
+
+  /stock-movements/{id}:
+    get:
+      operationId: getStockMovement
+      tags: [stock-movements]
+      summary: Stok hareketi detayı
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Stok hareketi detayı
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StockMovement"
+
+  /inventory:
+    get:
+      operationId: getInventory
+      tags: [products]
+      summary: Stok envanteri
+      parameters:
+        - name: warehouseId
+          in: query
+          schema:
+            type: integer
+        - name: categoryId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Envanter listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InventoryItem"
+
+  /critical-stock:
+    get:
+      operationId: getCriticalStock
+      tags: [products]
+      summary: Kritik stok listesi
+      responses:
+        "200":
+          description: Kritik stok ürünleri
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CriticalStockItem"
+
+  /warehouses:
+    get:
+      operationId: listWarehouses
+      tags: [warehouses]
+      summary: Depoları listele
+      responses:
+        "200":
+          description: Depo listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+    post:
+      operationId: createWarehouse
+      tags: [warehouses]
+      summary: Yeni depo oluştur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWarehouseRequest"
+      responses:
+        "201":
+          description: Oluşturulan depo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+
+  /warehouses/{id}:
+    get:
+      operationId: getWarehouse
+      tags: [warehouses]
+      summary: Depo detayı
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Depo detayı
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+    put:
+      operationId: updateWarehouse
+      tags: [warehouses]
+      summary: Depo güncelle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWarehouseRequest"
+      responses:
+        "200":
+          description: Güncellenen depo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+    delete:
+      operationId: deleteWarehouse
+      tags: [warehouses]
+      summary: Depo sil
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Silindi
+
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: Siparişleri listele
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, processing, shipped, delivered, cancelled]
+        - name: platform
+          in: query
+          schema:
+            type: string
+            enum: [trendyol, hepsiburada, amazon, tsoft, manual]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Sipariş listesi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderListResponse"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Yeni sipariş oluştur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+      responses:
+        "201":
+          description: Oluşturulan sipariş
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Sipariş detayı
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sipariş detayı
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    put:
+      operationId: updateOrder
+      tags: [orders]
+      summary: Sipariş güncelle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrderRequest"
+      responses:
+        "200":
+          description: Güncellenen sipariş
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: Kategorileri listele
+      responses:
+        "200":
+          description: Kategori listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Yeni kategori oluştur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+      responses:
+        "201":
+          description: Oluşturulan kategori
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /categories/{id}:
+    put:
+      operationId: updateCategory
+      tags: [categories]
+      summary: Kategori güncelle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+      responses:
+        "200":
+          description: Güncellenen kategori
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Kategori sil
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Silindi
+
+  /suppliers:
+    get:
+      operationId: listSuppliers
+      tags: [suppliers]
+      summary: Tedarikçileri listele
+      responses:
+        "200":
+          description: Tedarikçi listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Supplier"
+    post:
+      operationId: createSupplier
+      tags: [suppliers]
+      summary: Yeni tedarikçi oluştur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierRequest"
+      responses:
+        "201":
+          description: Oluşturulan tedarikçi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+
+  /suppliers/{id}:
+    put:
+      operationId: updateSupplier
+      tags: [suppliers]
+      summary: Tedarikçi güncelle
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierRequest"
+      responses:
+        "200":
+          description: Güncellenen tedarikçi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+    delete:
+      operationId: deleteSupplier
+      tags: [suppliers]
+      summary: Tedarikçi sil
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Silindi
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +655,691 @@ components:
       required:
         - status
 
+    DashboardStats:
+      type: object
+      properties:
+        totalProducts:
+          type: integer
+        criticalStockCount:
+          type: integer
+        totalWarehouses:
+          type: integer
+        pendingOrders:
+          type: integer
+        totalStockValue:
+          type: number
+        recentMovements:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMovement"
+        stockByPlatform:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformStockSummary"
+        monthlyMovements:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthlyMovement"
+      required:
+        - totalProducts
+        - criticalStockCount
+        - totalWarehouses
+        - pendingOrders
+        - totalStockValue
+        - recentMovements
+        - stockByPlatform
+        - monthlyMovements
+
+    PlatformStockSummary:
+      type: object
+      properties:
+        platform:
+          type: string
+        productCount:
+          type: integer
+        totalStock:
+          type: integer
+      required:
+        - platform
+        - productCount
+        - totalStock
+
+    MonthlyMovement:
+      type: object
+      properties:
+        month:
+          type: string
+        inCount:
+          type: integer
+        outCount:
+          type: integer
+      required:
+        - month
+        - inCount
+        - outCount
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: integer
+        categoryName:
+          type: string
+        supplierId:
+          type: integer
+        supplierName:
+          type: string
+        unit:
+          type: string
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        criticalStockLevel:
+          type: integer
+        currentStock:
+          type: integer
+        warehouseStocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/WarehouseStock"
+        platformCodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformCode"
+        isActive:
+          type: boolean
+        imageUrl:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sku
+        - name
+        - unit
+        - criticalStockLevel
+        - currentStock
+        - isActive
+        - createdAt
+        - updatedAt
+
+    WarehouseStock:
+      type: object
+      properties:
+        warehouseId:
+          type: integer
+        warehouseName:
+          type: string
+        quantity:
+          type: integer
+      required:
+        - warehouseId
+        - warehouseName
+        - quantity
+
+    PlatformCode:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        platform:
+          type: string
+          enum: [trendyol, hepsiburada, amazon, tsoft]
+        platformProductCode:
+          type: string
+        platformProductName:
+          type: string
+        isActive:
+          type: boolean
+      required:
+        - id
+        - productId
+        - platform
+        - platformProductCode
+        - isActive
+
+    UpsertPlatformCodeRequest:
+      type: object
+      properties:
+        platform:
+          type: string
+          enum: [trendyol, hepsiburada, amazon, tsoft]
+        platformProductCode:
+          type: string
+        platformProductName:
+          type: string
+        isActive:
+          type: boolean
+      required:
+        - platform
+        - platformProductCode
+
+    ProductListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+        - totalPages
+
+    CreateProductRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: integer
+        supplierId:
+          type: integer
+        unit:
+          type: string
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        criticalStockLevel:
+          type: integer
+        imageUrl:
+          type: string
+      required:
+        - sku
+        - name
+        - unit
+        - criticalStockLevel
+
+    UpdateProductRequest:
+      type: object
+      properties:
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: integer
+        supplierId:
+          type: integer
+        unit:
+          type: string
+        purchasePrice:
+          type: number
+        salePrice:
+          type: number
+        criticalStockLevel:
+          type: integer
+        isActive:
+          type: boolean
+        imageUrl:
+          type: string
+
+    StockMovement:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        productSku:
+          type: string
+        warehouseId:
+          type: integer
+        warehouseName:
+          type: string
+        movementType:
+          type: string
+          enum: [in, out]
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+        totalPrice:
+          type: number
+        description:
+          type: string
+        referenceNo:
+          type: string
+        platform:
+          type: string
+          enum: [trendyol, hepsiburada, amazon, tsoft, manual]
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - productId
+        - productName
+        - productSku
+        - warehouseId
+        - warehouseName
+        - movementType
+        - quantity
+        - createdAt
+
+    CreateStockMovementRequest:
+      type: object
+      properties:
+        productId:
+          type: integer
+        warehouseId:
+          type: integer
+        movementType:
+          type: string
+          enum: [in, out]
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+        description:
+          type: string
+        referenceNo:
+          type: string
+        platform:
+          type: string
+          enum: [trendyol, hepsiburada, amazon, tsoft, manual]
+      required:
+        - productId
+        - warehouseId
+        - movementType
+        - quantity
+
+    StockMovementListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockMovement"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+        - totalPages
+
+    InventoryItem:
+      type: object
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        sku:
+          type: string
+        unit:
+          type: string
+        categoryName:
+          type: string
+        totalStock:
+          type: integer
+        warehouseStocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/WarehouseStock"
+        totalValue:
+          type: number
+        criticalStockLevel:
+          type: integer
+        stockStatus:
+          type: string
+          enum: [critical, warning, normal]
+      required:
+        - productId
+        - productName
+        - sku
+        - unit
+        - totalStock
+        - criticalStockLevel
+        - stockStatus
+        - warehouseStocks
+
+    CriticalStockItem:
+      type: object
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        sku:
+          type: string
+        unit:
+          type: string
+        currentStock:
+          type: integer
+        criticalStockLevel:
+          type: integer
+        shortage:
+          type: integer
+        supplierName:
+          type: string
+        categoryName:
+          type: string
+      required:
+        - productId
+        - productName
+        - sku
+        - unit
+        - currentStock
+        - criticalStockLevel
+        - shortage
+
+    Warehouse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        capacity:
+          type: integer
+        currentOccupancy:
+          type: integer
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - code
+        - isActive
+        - createdAt
+
+    CreateWarehouseRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        capacity:
+          type: integer
+      required:
+        - name
+        - code
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderNo:
+          type: string
+        platform:
+          type: string
+          enum: [trendyol, hepsiburada, amazon, tsoft, manual]
+        status:
+          type: string
+          enum: [pending, processing, shipped, delivered, cancelled]
+        customerName:
+          type: string
+        customerAddress:
+          type: string
+        totalAmount:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+        warehouseId:
+          type: integer
+        warehouseName:
+          type: string
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - orderNo
+        - platform
+        - status
+        - totalAmount
+        - items
+        - createdAt
+        - updatedAt
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        sku:
+          type: string
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+        totalPrice:
+          type: number
+      required:
+        - id
+        - productId
+        - productName
+        - sku
+        - quantity
+        - unitPrice
+        - totalPrice
+
+    OrderListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Order"
+        total:
+          type: integer
+        page:
+          type: integer
+        limit:
+          type: integer
+        totalPages:
+          type: integer
+      required:
+        - data
+        - total
+        - page
+        - limit
+        - totalPages
+
+    CreateOrderRequest:
+      type: object
+      properties:
+        orderNo:
+          type: string
+        platform:
+          type: string
+          enum: [trendyol, hepsiburada, amazon, tsoft, manual]
+        customerName:
+          type: string
+        customerAddress:
+          type: string
+        warehouseId:
+          type: integer
+        notes:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateOrderItemRequest"
+      required:
+        - platform
+        - items
+
+    CreateOrderItemRequest:
+      type: object
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+        unitPrice:
+          type: number
+      required:
+        - productId
+        - quantity
+        - unitPrice
+
+    UpdateOrderRequest:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, processing, shipped, delivered, cancelled]
+        notes:
+          type: string
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+        parentId:
+          type: integer
+        description:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - isActive
+        - createdAt
+
+    CreateCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        parentId:
+          type: integer
+        description:
+          type: string
+      required:
+        - name
+
+    Supplier:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+        contactName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        taxNo:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - isActive
+        - createdAt
+
+    CreateSupplierRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+        contactName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        taxNo:
+          type: string
+      required:
+        - name

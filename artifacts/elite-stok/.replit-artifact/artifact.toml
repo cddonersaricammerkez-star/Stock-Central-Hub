@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "EliteStok Yönetim"
+version = "1.0.0"
+id = "artifacts/elite-stok"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18788
+
+[services.development]
+run = "pnpm --filter @workspace/elite-stok run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/elite-stok", "run", "build" ]
+publicDir = "artifacts/elite-stok/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18788"
+BASE_PATH = "/"
