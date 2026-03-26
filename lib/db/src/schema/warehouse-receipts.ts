@@ -6,6 +6,8 @@ export const warehouseReceiptsTable = pgTable("warehouse_receipts", {
   id: serial("id").primaryKey(),
   receiptNo: text("receipt_no").notNull().unique(),
   receiptType: text("receipt_type").notNull(), // in | out | transfer
+  module: text("module").notNull().default("warehouse"), // warehouse | stock
+  referenceNo: text("reference_no"), // user-entered İrsaliye/Fatura No (for stock module)
   warehouseId: integer("warehouse_id").notNull(),
   targetWarehouseId: integer("target_warehouse_id"), // for transfers
   supplierId: integer("supplier_id"),

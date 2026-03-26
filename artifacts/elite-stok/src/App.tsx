@@ -10,6 +10,8 @@ import Dashboard from "./pages/dashboard";
 import Products from "./pages/products";
 import ProductFormPage from "./pages/product-form";
 import StockMovements from "./pages/stock-movements";
+import StockEntryList from "./pages/stock-entry-list";
+import StockEntryForm from "./pages/stock-entry-form";
 import { Inventory, CriticalStock } from "./pages/inventory";
 import Warehouses from "./pages/warehouses";
 import Orders from "./pages/orders";
@@ -34,6 +36,19 @@ function Router() {
           {(params: { id: string }) => <ProductFormPage mode="edit" productId={Number(params.id)} />}
         </Route>
         <Route path="/stock-movements" component={StockMovements} />
+
+        {/* Stok Girişleri / Çıkışları */}
+        <Route path="/stock-entries/in" component={() => <StockEntryList entryType="in" />} />
+        <Route path="/stock-entries/out" component={() => <StockEntryList entryType="out" />} />
+        <Route path="/stock-entries/in/new" component={() => <StockEntryForm mode="new" entryType="in" />} />
+        <Route path="/stock-entries/out/new" component={() => <StockEntryForm mode="new" entryType="out" />} />
+        <Route path="/stock-entries/in/:id/edit">
+          {(params: { id: string }) => <StockEntryForm mode="edit" entryType="in" receiptId={Number(params.id)} />}
+        </Route>
+        <Route path="/stock-entries/out/:id/edit">
+          {(params: { id: string }) => <StockEntryForm mode="edit" entryType="out" receiptId={Number(params.id)} />}
+        </Route>
+
         <Route path="/inventory" component={Inventory} />
         <Route path="/critical-stock" component={CriticalStock} />
 

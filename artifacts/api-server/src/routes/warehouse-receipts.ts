@@ -94,16 +94,19 @@ async function generateReceiptNo(type: string): Promise<string> {
 // GET /api/warehouse-receipts?type=in&status=draft
 router.get("/", async (req, res) => {
   try {
-    const { type, status } = req.query as Record<string, string>;
+    const { type, status, module } = req.query as Record<string, string>;
     const conditions: any[] = [];
     if (type) conditions.push(eq(warehouseReceiptsTable.receiptType, type));
     if (status) conditions.push(eq(warehouseReceiptsTable.status, status));
+    if (module) conditions.push(eq(warehouseReceiptsTable.module, module));
 
     const receipts = await db
       .select({
         id: warehouseReceiptsTable.id,
         receiptNo: warehouseReceiptsTable.receiptNo,
         receiptType: warehouseReceiptsTable.receiptType,
+        module: warehouseReceiptsTable.module,
+        referenceNo: warehouseReceiptsTable.referenceNo,
         entryType: warehouseReceiptsTable.entryType,
         warehouseId: warehouseReceiptsTable.warehouseId,
         warehouseName: warehousesTable.name,
@@ -156,6 +159,8 @@ router.get("/:id", async (req, res) => {
         id: warehouseReceiptsTable.id,
         receiptNo: warehouseReceiptsTable.receiptNo,
         receiptType: warehouseReceiptsTable.receiptType,
+        module: warehouseReceiptsTable.module,
+        referenceNo: warehouseReceiptsTable.referenceNo,
         entryType: warehouseReceiptsTable.entryType,
         warehouseId: warehouseReceiptsTable.warehouseId,
         warehouseName: warehousesTable.name,
@@ -201,7 +206,7 @@ router.get("/:id", async (req, res) => {
 // POST /api/warehouse-receipts
 router.post("/", async (req, res) => {
   try {
-    const { receiptType, warehouseId, targetWarehouseId, supplierId, receiptDate, entryType, status, notes, items } = req.body;
+    const { receiptType, module: mod, referenceNo, warehouseId, targetWarehouseId, supplierId, receiptDate, entryType, status, notes, items } = req.body;
 
     const receiptNo = await generateReceiptNo(receiptType);
 
@@ -210,6 +215,8 @@ router.post("/", async (req, res) => {
       .values({
         receiptNo,
         receiptType,
+        module: mod || "warehouse",
+        referenceNo: referenceNo || null,
         warehouseId: Number(warehouseId),
         targetWarehouseId: targetWarehouseId ? Number(targetWarehouseId) : null,
         supplierId: supplierId ? Number(supplierId) : null,
@@ -243,7 +250,7 @@ router.post("/", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const { warehouseId, targetWarehouseId, supplierId, receiptDate, entryType, status, notes, items } = req.body;
+    const { warehouseId, targetWarehouseId, supplierId, receiptDate, entryType, status, notes, referenceNo, items } = req.body;
 
     // Fetch the existing receipt to detect status transition
     const [existing] = await db.select().from(warehouseReceiptsTable).where(eq(warehouseReceiptsTable.id, id)).limit(1);
@@ -259,6 +266,7 @@ router.put("/:id", async (req, res) => {
         entryType: entryType || undefined,
         status: status || undefined,
         notes: notes ?? null,
+        referenceNo: referenceNo ?? null,
         updatedAt: new Date(),
       })
       .where(eq(warehouseReceiptsTable.id, id))

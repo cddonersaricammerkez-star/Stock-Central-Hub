@@ -28,7 +28,7 @@ export function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
-    stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/inventory') || location.startsWith('/critical-stock'),
+    stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/stock-entries') || location.startsWith('/inventory') || location.startsWith('/critical-stock'),
     depot: location.startsWith('/warehouse-receipts') || location.startsWith('/warehouse-transfers') || location.startsWith('/warehouses'),
     definitions: location.startsWith('/categories') || location.startsWith('/suppliers'),
   });
@@ -112,8 +112,18 @@ export function Layout({ children }: LayoutProps) {
           {/* Stok Yönetimi */}
           <NavGroup id="stock" icon={Package} label="Stok Yönetimi">
             <NavItem href="/products" icon={Package} label="Stok Kartları" />
-            <NavItem href="/stock-movements?type=in" icon={ArrowRightLeft} label="Stok Girişleri" />
-            <NavItem href="/stock-movements?type=out" icon={ArrowRightLeft} label="Stok Çıkışları" />
+            <NavItem
+              href="/stock-entries/in"
+              icon={PackagePlus}
+              label="Stok Girişleri"
+              isActive={location.startsWith("/stock-entries/in")}
+            />
+            <NavItem
+              href="/stock-entries/out"
+              icon={PackageMinus}
+              label="Stok Çıkışları"
+              isActive={location.startsWith("/stock-entries/out")}
+            />
             <NavItem href="/inventory" icon={Boxes} label="Stok Envanteri" />
             <NavItem href="/critical-stock" icon={AlertOctagon} label="Kritik Stoklar" />
           </NavGroup>
