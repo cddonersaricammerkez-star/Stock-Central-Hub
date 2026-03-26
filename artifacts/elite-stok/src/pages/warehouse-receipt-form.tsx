@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import {
   ArrowLeft, Save, Plus, Trash2, PackagePlus, PackageMinus,
-  Loader2, Search, X
+  Loader2, Search, X, ArrowRight
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -32,6 +32,7 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
 
   const [form, setForm] = useState({
     warehouseId: "",
+    targetWarehouseId: "",
     supplierId: "",
     receiptDate: new Date().toISOString().slice(0, 10),
     entryType: isIn ? "purchase" : "sale",
@@ -47,15 +48,19 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
   const [productSearch, setProductSearch] = useState("");
   const [showProductSearch, setShowProductSearch] = useState(false);
 
+  const isTransfer = form.entryType === "transfer";
+
   useEffect(() => {
     Promise.all([
       fetch(`${BASE}/api/warehouses`).then(r => r.json()),
       fetch(`${BASE}/api/suppliers`).then(r => r.json()),
-      fetch(`${BASE}/api/products`).then(r => r.json()),
+      fetch(`${BASE}/api/products?limit=200`).then(r => r.json()),
     ]).then(([wh, sup, prod]) => {
       setWarehouses(Array.isArray(wh) ? wh : []);
       setSuppliers(Array.isArray(sup) ? sup : []);
-      setProducts(Array.isArray(prod) ? prod : []);
+      // Products API returns { data: [...], total, ... } — extract the array
+      const prodArr = Array.isArray(prod) ? prod : (prod?.data || []);
+      setProducts(prodArr);
     });
 
     if (mode === "edit" && receiptId) {
@@ -65,6 +70,7 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
           setReceiptNo(d.receiptNo || "");
           setForm({
             warehouseId: String(d.warehouseId || ""),
+            targetWarehouseId: String(d.targetWarehouseId || ""),
             supplierId: String(d.supplierId || ""),
             receiptDate: d.receiptDate?.slice(0, 10) || new Date().toISOString().slice(0, 10),
             entryType: d.entryType || (isIn ? "purchase" : "sale"),
@@ -92,7 +98,7 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
       productName: p.name,
       productSku: p.sku,
       quantity: 1,
-      unitPrice: p.salePrice || "",
+      unitPrice: p.purchasePrice || p.salePrice || "",
       notes: "",
     }]);
     setProductSearch("");
@@ -117,13 +123,15 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
 
   const handleSave = async (statusOverride?: string) => {
     if (!form.warehouseId) return alert("Depo seçiniz.");
+    if (isTransfer && !form.targetWarehouseId) return alert(isIn ? "Kaynak depo seçiniz." : "Hedef depo seçiniz.");
     if (items.length === 0) return alert("En az bir ürün eklemelisiniz.");
     setSaving(true);
     try {
       const body = {
         receiptType,
         warehouseId: form.warehouseId,
-        supplierId: form.supplierId || null,
+        targetWarehouseId: isTransfer ? (form.targetWarehouseId || null) : null,
+        supplierId: !isTransfer ? (form.supplierId || null) : null,
         receiptDate: form.receiptDate,
         entryType: form.entryType,
         status: statusOverride || form.status,
@@ -154,6 +162,9 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
   const Icon  = isIn ? PackagePlus : PackageMinus;
   const accentColor = isIn ? "text-emerald-400" : "text-orange-400";
   const backPath = isIn ? "/warehouse-receipts/in" : "/warehouse-receipts/out";
+
+  // Warehouses available for source/target (exclude the selected main warehouse)
+  const otherWarehouses = warehouses.filter(w => String(w.id) !== form.warehouseId);
 
   return (
     <div className="flex flex-col gap-6 max-w-5xl">
@@ -210,13 +221,6 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
             <input type="date" value={form.receiptDate} onChange={e => set("receiptDate", e.target.value)} className={inputCls} />
           </div>
           <div>
-            <label className={labelCls}>Depo *</label>
-            <select value={form.warehouseId} onChange={e => set("warehouseId", e.target.value)} className={selectCls}>
-              <option value="">— Seçiniz —</option>
-              {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
-          </div>
-          <div>
             <label className={labelCls}>{isIn ? "Giriş Türü" : "Çıkış Türü"}</label>
             <select value={form.entryType} onChange={e => set("entryType", e.target.value)} className={selectCls}>
               {(isIn ? ENTRY_TYPES_IN : ENTRY_TYPES_OUT).map(t => (
@@ -224,14 +228,52 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
               ))}
             </select>
           </div>
-          {isIn && (
-            <div>
-              <label className={labelCls}>Tedarikçi</label>
-              <select value={form.supplierId} onChange={e => set("supplierId", e.target.value)} className={selectCls}>
-                <option value="">— Seçiniz —</option>
-                {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+
+          {/* Transfer layout: show warehouses in a from→to layout */}
+          {isTransfer ? (
+            <div className="md:col-span-3">
+              <label className={labelCls}>Depo Transferi *</label>
+              <div className="flex items-center gap-3">
+                <div className="flex-1">
+                  <label className="text-xs text-muted-foreground/70 mb-1 block">{isIn ? "Hedef Depo (Bu Depo)" : "Kaynak Depo (Bu Depo)"}</label>
+                  <select value={form.warehouseId} onChange={e => set("warehouseId", e.target.value)} className={selectCls}>
+                    <option value="">— Seçiniz —</option>
+                    {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </div>
+                <div className="flex flex-col items-center gap-1 pt-5">
+                  <ArrowRight className={`w-5 h-5 ${isIn ? "rotate-180 text-emerald-400" : "text-orange-400"}`} />
+                </div>
+                <div className="flex-1">
+                  <label className="text-xs text-muted-foreground/70 mb-1 block">{isIn ? "Kaynak Depo" : "Hedef Depo"}</label>
+                  <select value={form.targetWarehouseId} onChange={e => set("targetWarehouseId", e.target.value)} className={selectCls}>
+                    <option value="">— Seçiniz —</option>
+                    {warehouses
+                      .filter(w => String(w.id) !== form.warehouseId)
+                      .map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                </div>
+              </div>
             </div>
+          ) : (
+            <>
+              <div>
+                <label className={labelCls}>Depo *</label>
+                <select value={form.warehouseId} onChange={e => set("warehouseId", e.target.value)} className={selectCls}>
+                  <option value="">— Seçiniz —</option>
+                  {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+              </div>
+              {isIn && (
+                <div>
+                  <label className={labelCls}>Tedarikçi</label>
+                  <select value={form.supplierId} onChange={e => set("supplierId", e.target.value)} className={selectCls}>
+                    <option value="">— Seçiniz —</option>
+                    {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
+              )}
+            </>
           )}
         </div>
         <div>
@@ -251,6 +293,7 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Ürünler</h2>
           <button
+            type="button"
             onClick={() => setShowProductSearch(v => !v)}
             className="flex items-center gap-2 px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs font-semibold hover:bg-secondary/70 text-white transition-colors"
           >
@@ -259,9 +302,9 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
           </button>
         </div>
 
-        {/* Product search dropdown */}
+        {/* Product search panel */}
         {showProductSearch && (
-          <div className="relative">
+          <div className="flex flex-col gap-2 border border-primary/30 rounded-xl p-3 bg-secondary/20">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -273,30 +316,41 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
                   className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-primary/50 bg-secondary/40 text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
-              <button onClick={() => { setShowProductSearch(false); setProductSearch(""); }} className="p-2 rounded-xl text-muted-foreground hover:text-white">
+              <button
+                type="button"
+                onClick={() => { setShowProductSearch(false); setProductSearch(""); }}
+                className="p-2 rounded-xl text-muted-foreground hover:text-white hover:bg-secondary/60 transition-colors"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            {filteredProducts.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-card border border-border rounded-xl shadow-xl z-20 overflow-hidden">
-                {filteredProducts.map(p => (
-                  <button
-                    key={p.id}
-                    onClick={() => addProduct(p)}
-                    disabled={items.some(it => it.productId === p.id)}
-                    className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-secondary/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-left"
-                  >
-                    <div>
-                      <div className="text-sm font-medium text-white">{p.name}</div>
-                      <div className="text-xs text-muted-foreground font-mono">{p.sku}</div>
-                    </div>
-                    {items.some(it => it.productId === p.id) && (
-                      <span className="text-xs text-muted-foreground">Eklendi</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-card divide-y divide-border">
+              {filteredProducts.length === 0 ? (
+                <div className="px-4 py-3 text-sm text-muted-foreground text-center">
+                  {products.length === 0 ? "Ürünler yükleniyor..." : "Ürün bulunamadı."}
+                </div>
+              ) : filteredProducts.map(p => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => addProduct(p)}
+                  disabled={items.some(it => it.productId === p.id)}
+                  className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-secondary/60 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-left"
+                >
+                  <div>
+                    <div className="text-sm font-medium text-white">{p.name}</div>
+                    <div className="text-xs text-muted-foreground font-mono">{p.sku}</div>
+                  </div>
+                  {items.some(it => it.productId === p.id) ? (
+                    <span className="text-xs text-muted-foreground bg-secondary/60 px-2 py-0.5 rounded-md">Eklendi</span>
+                  ) : (
+                    <span className="text-xs text-primary opacity-0 group-hover:opacity-100">
+                      <Plus className="w-4 h-4" />
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -343,7 +397,11 @@ export default function WarehouseReceiptForm({ mode, receiptType, receiptId }: P
                         ₺{(Number(it.quantity) * Number(it.unitPrice || 0)).toFixed(2)}
                       </td>
                       <td className="px-4 py-2.5">
-                        <button onClick={() => removeItem(idx)} className="p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => removeItem(idx)}
+                          className="p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </td>

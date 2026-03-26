@@ -74,7 +74,8 @@ export default function WarehouseReceiptsList({ receiptType }: Props) {
       return (
         r.receiptNo?.toLowerCase().includes(s) ||
         r.warehouseName?.toLowerCase().includes(s) ||
-        r.supplierName?.toLowerCase().includes(s)
+        r.supplierName?.toLowerCase().includes(s) ||
+        r.targetWarehouseName?.toLowerCase().includes(s)
       );
     }
     return true;
@@ -161,7 +162,7 @@ export default function WarehouseReceiptsList({ receiptType }: Props) {
                 <th className="px-4 py-3 font-semibold">Tarih</th>
                 <th className="px-4 py-3 font-semibold">Depo</th>
                 <th className="px-4 py-3 font-semibold">{isIn ? "Giriş Türü" : "Çıkış Türü"}</th>
-                <th className="px-4 py-3 font-semibold">{isIn ? "Tedarikçi" : "Hedef"}</th>
+                <th className="px-4 py-3 font-semibold">{isIn ? "Tedarikçi / Depo" : "Hedef Depo"}</th>
                 <th className="px-4 py-3 font-semibold text-center">Ürün Sayısı</th>
                 <th className="px-4 py-3 font-semibold text-right">Toplam Adet</th>
                 <th className="px-4 py-3 font-semibold text-center">Durum</th>
@@ -183,7 +184,13 @@ export default function WarehouseReceiptsList({ receiptType }: Props) {
                       {ENTRY_TYPE_LABELS[r.entryType] || r.entryType}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">{r.supplierName || "—"}</td>
+                  <td className="px-4 py-3 text-muted-foreground">
+                    {r.entryType === "transfer"
+                      ? (r.targetWarehouseName
+                          ? <span className="flex items-center gap-1 text-blue-400"><span className="font-mono text-xs bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded">TRF</span>{r.targetWarehouseName}</span>
+                          : "—")
+                      : (r.supplierName || "—")}
+                  </td>
                   <td className="px-4 py-3 text-center font-semibold">{r.productCount}</td>
                   <td className="px-4 py-3 text-right font-bold text-white">{r.totalQty.toLocaleString("tr-TR")}</td>
                   <td className="px-4 py-3 text-center">
