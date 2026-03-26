@@ -70,6 +70,7 @@ Each product (Stok Kartı) stores platform-specific codes for:
 - `warehouse_stock` — Current stock quantity per product per warehouse
 - `stock_movements` — Giriş/Çıkış movements with platform source
 - `orders` + `order_items` — Orders from different platforms
+- `product_images` — Product photo storage with GCS paths, sort order, and primary flag
 
 ## API Endpoints
 
@@ -78,6 +79,14 @@ All routes prefixed with `/api`:
 - `GET /dashboard/stats`
 - `GET/POST /products` + `GET/PUT/DELETE /products/:id`
 - `GET/POST /products/:id/platform-codes`
+- `GET /products/:id/images` — List product images (sorted by sortOrder)
+- `POST /products/:id/images/upload-url` — Get presigned GCS PUT URL for `publish/{sku}/{ts}.{ext}`
+- `POST /products/:id/images` — Save image metadata after upload
+- `PUT /products/:id/images/reorder` — Update sort order + primary flag
+- `DELETE /products/:id/images/:imageId` — Delete image (GCS + DB)
+- `PUT /products/:id/images/:imageId/primary` — Set primary image
+- `GET /storage/objects/*` — Serve uploaded objects from GCS
+- `GET /storage/public-objects/*` — Serve public assets
 - `GET/POST /stock-movements` + `GET /stock-movements/:id`
 - `GET /inventory`
 - `GET /critical-stock`

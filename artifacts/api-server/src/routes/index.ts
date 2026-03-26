@@ -11,6 +11,8 @@ import dashboardRouter from "./dashboard";
 import priceHistoryRouter from "./price-history";
 import exchangeRatesRouter from "./exchange-rates";
 import warehouseReceiptsRouter from "./warehouse-receipts";
+import storageRouter from "./storage";
+import productImagesRouter from "./product-images";
 
 const router: IRouter = Router();
 
@@ -26,5 +28,7 @@ router.use("/suppliers", suppliersRouter);
 router.use("/dashboard", dashboardRouter);
 router.use("/exchange-rates", exchangeRatesRouter);
 router.use("/warehouse-receipts", warehouseReceiptsRouter);
+router.use(storageRouter);
+router.use("/products/:id/images", productImagesRouter);
 
 export default router;

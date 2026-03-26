@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useListCategories, useListSuppliers, useListWarehouses } from "@workspace/api-client-react";
 import { ArrowLeft, Save, Package, FileText, DollarSign, Warehouse, Receipt, Image as ImageIcon, Globe, Loader2, Plus, X, Bold, Italic, Underline, List, ListOrdered, Link, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import useEmblaCarousel from "embla-carousel-react";
+import { ProductImageGallery } from "../components/product-image-gallery";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -881,11 +882,9 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
           {/* ───── FOTO GALERİ ───── */}
           {activeTab === "gallery" && (
             <div className="flex flex-col gap-2 max-w-3xl">
-              <p className="text-sm text-muted-foreground mb-2">Ürüne ait fotoğraf URL'lerini ekleyin. Ok tuşları veya thumbnail'lardan gezinebilirsiniz.</p>
-              <ImageCarousel
-                images={form.images || []}
-                onAdd={(url) => set("images", [...(form.images || []), url])}
-                onRemove={(idx) => set("images", form.images.filter((_: string, i: number) => i !== idx))}
+              <ProductImageGallery
+                productId={productId ? Number(productId) : null}
+                sku={form.sku || ""}
               />
             </div>
           )}
