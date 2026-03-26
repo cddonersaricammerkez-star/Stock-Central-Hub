@@ -8,6 +8,7 @@ import { Layout } from "./components/layout";
 // Pages
 import Dashboard from "./pages/dashboard";
 import Products from "./pages/products";
+import ProductFormPage from "./pages/product-form";
 import StockMovements from "./pages/stock-movements";
 import { Inventory, CriticalStock } from "./pages/inventory";
 import Warehouses from "./pages/warehouses";
@@ -23,6 +24,10 @@ function Router() {
       <Switch>
         <Route path="/" component={Dashboard} />
         <Route path="/products" component={Products} />
+        <Route path="/products/new" component={() => <ProductFormPage mode="new" />} />
+        <Route path="/products/:id/edit">
+          {(params: { id: string }) => <ProductFormPage mode="edit" productId={Number(params.id)} />}
+        </Route>
         <Route path="/stock-movements" component={StockMovements} />
         <Route path="/inventory" component={Inventory} />
         <Route path="/critical-stock" component={CriticalStock} />

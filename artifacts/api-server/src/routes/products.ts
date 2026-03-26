@@ -1,16 +1,17 @@
 import { Router } from "express";
-import { db, productsTable, categoriesTable, suppliersTable, platformCodesTable, warehouseStockTable, warehousesTable } from "@workspace/db";
-import { eq, ilike, sql, and } from "drizzle-orm";
+import { db, productsTable, categoriesTable, suppliersTable, platformCodesTable, warehouseStockTable, warehousesTable, stockMovementsTable } from "@workspace/db";
+import { eq, ilike, and, desc } from "drizzle-orm";
 
 const router = Router();
 
-async function getProductWithDetails(productId: number) {
-  const [product] = await db.select({
+function productSelectFields() {
+  return {
     id: productsTable.id,
     sku: productsTable.sku,
     barcode: productsTable.barcode,
     name: productsTable.name,
     description: productsTable.description,
+    descriptionHtml: productsTable.descriptionHtml,
     categoryId: productsTable.categoryId,
     subCategoryId: productsTable.subCategoryId,
     supplierId: productsTable.supplierId,
@@ -18,16 +19,27 @@ async function getProductWithDetails(productId: number) {
     model: productsTable.model,
     color: productsTable.color,
     unit: productsTable.unit,
+    packageUnit: productsTable.packageUnit,
+    packageQuantity: productsTable.packageQuantity,
+    cost: productsTable.cost,
     purchasePrice: productsTable.purchasePrice,
     salePrice: productsTable.salePrice,
+    vatRate: productsTable.vatRate,
+    wasteRate: productsTable.wasteRate,
     criticalStockLevel: productsTable.criticalStockLevel,
+    images: productsTable.images,
     imageUrl: productsTable.imageUrl,
     isActive: productsTable.isActive,
     createdAt: productsTable.createdAt,
     updatedAt: productsTable.updatedAt,
     categoryName: categoriesTable.name,
     supplierName: suppliersTable.name,
-  }).from(productsTable)
+  };
+}
+
+async function getProductWithDetails(productId: number) {
+  const [product] = await db.select(productSelectFields())
+    .from(productsTable)
     .leftJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
     .leftJoin(suppliersTable, eq(productsTable.supplierId, suppliersTable.id))
     .where(eq(productsTable.id, productId));
@@ -67,7 +79,7 @@ async function getProductWithDetails(productId: number) {
 
 router.get("/", async (req, res) => {
   try {
-    const { search, categoryId, criticalOnly, page = "1", limit = "20" } = req.query;
+    const { search, categoryId, isActive, criticalOnly, page = "1", limit = "20" } = req.query;
     const pageNum = parseInt(page as string);
     const limitNum = parseInt(limit as string);
     const offset = (pageNum - 1) * limitNum;
@@ -75,32 +87,13 @@ router.get("/", async (req, res) => {
     const conditions = [];
     if (search) conditions.push(ilike(productsTable.name, `%${search}%`));
     if (categoryId) conditions.push(eq(productsTable.categoryId, parseInt(categoryId as string)));
+    if (isActive === "true") conditions.push(eq(productsTable.isActive, true));
+    if (isActive === "false") conditions.push(eq(productsTable.isActive, false));
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const allProducts = await db.select({
-      id: productsTable.id,
-      sku: productsTable.sku,
-      name: productsTable.name,
-      description: productsTable.description,
-      categoryId: productsTable.categoryId,
-      subCategoryId: productsTable.subCategoryId,
-      supplierId: productsTable.supplierId,
-      brand: productsTable.brand,
-      model: productsTable.model,
-      color: productsTable.color,
-      barcode: productsTable.barcode,
-      unit: productsTable.unit,
-      purchasePrice: productsTable.purchasePrice,
-      salePrice: productsTable.salePrice,
-      criticalStockLevel: productsTable.criticalStockLevel,
-      imageUrl: productsTable.imageUrl,
-      isActive: productsTable.isActive,
-      createdAt: productsTable.createdAt,
-      updatedAt: productsTable.updatedAt,
-      categoryName: categoriesTable.name,
-      supplierName: suppliersTable.name,
-    }).from(productsTable)
+    const allProducts = await db.select(productSelectFields())
+      .from(productsTable)
       .leftJoin(categoriesTable, eq(productsTable.categoryId, categoriesTable.id))
       .leftJoin(suppliersTable, eq(productsTable.supplierId, suppliersTable.id))
       .where(whereClause);
@@ -122,13 +115,7 @@ router.get("/", async (req, res) => {
     const total = filteredProducts.length;
     const data = filteredProducts.slice(offset, offset + limitNum);
 
-    res.json({
-      data,
-      total,
-      page: pageNum,
-      limit: limitNum,
-      totalPages: Math.ceil(total / limitNum),
-    });
+    res.json({ data, total, page: pageNum, limit: limitNum, totalPages: Math.ceil(total / limitNum) });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Ürünler alınamadı" });
@@ -137,14 +124,21 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   try {
-    const { sku, barcode, name, description, categoryId, subCategoryId, supplierId, brand, model, color, unit, purchasePrice, salePrice, criticalStockLevel, imageUrl } = req.body;
+    const {
+      sku, barcode, name, description, descriptionHtml,
+      categoryId, subCategoryId, supplierId,
+      brand, model, color, unit, packageUnit, packageQuantity,
+      cost, purchasePrice, salePrice, vatRate, wasteRate,
+      criticalStockLevel, images, imageUrl,
+    } = req.body;
     if (!sku || !name) return res.status(400).json({ error: "SKU ve isim zorunludur" });
 
     const [product] = await db.insert(productsTable).values({
       sku,
       barcode: barcode || null,
       name,
-      description,
+      description: description || null,
+      descriptionHtml: descriptionHtml || null,
       categoryId: categoryId || null,
       subCategoryId: subCategoryId || null,
       supplierId: supplierId || null,
@@ -152,10 +146,16 @@ router.post("/", async (req, res) => {
       model: model || null,
       color: color || null,
       unit: unit || "Adet",
-      purchasePrice: purchasePrice?.toString(),
-      salePrice: salePrice?.toString(),
+      packageUnit: packageUnit || null,
+      packageQuantity: packageQuantity?.toString() || null,
+      cost: cost?.toString() || null,
+      purchasePrice: purchasePrice?.toString() || null,
+      salePrice: salePrice?.toString() || null,
+      vatRate: vatRate?.toString() || "18",
+      wasteRate: wasteRate?.toString() || null,
       criticalStockLevel: criticalStockLevel || 5,
-      imageUrl,
+      images: images || [],
+      imageUrl: imageUrl || null,
     }).returning();
 
     const result = await getProductWithDetails(product.id);
@@ -181,13 +181,20 @@ router.get("/:id", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const { sku, barcode, name, description, categoryId, subCategoryId, supplierId, brand, model, color, unit, purchasePrice, salePrice, criticalStockLevel, isActive, imageUrl } = req.body;
+    const {
+      sku, barcode, name, description, descriptionHtml,
+      categoryId, subCategoryId, supplierId,
+      brand, model, color, unit, packageUnit, packageQuantity,
+      cost, purchasePrice, salePrice, vatRate, wasteRate,
+      criticalStockLevel, isActive, images, imageUrl,
+    } = req.body;
 
     await db.update(productsTable).set({
       sku,
       barcode: barcode || null,
       name,
-      description,
+      description: description || null,
+      descriptionHtml: descriptionHtml || null,
       categoryId: categoryId || null,
       subCategoryId: subCategoryId || null,
       supplierId: supplierId || null,
@@ -195,11 +202,17 @@ router.put("/:id", async (req, res) => {
       model: model || null,
       color: color || null,
       unit,
-      purchasePrice: purchasePrice?.toString(),
-      salePrice: salePrice?.toString(),
+      packageUnit: packageUnit || null,
+      packageQuantity: packageQuantity?.toString() || null,
+      cost: cost?.toString() || null,
+      purchasePrice: purchasePrice?.toString() || null,
+      salePrice: salePrice?.toString() || null,
+      vatRate: vatRate?.toString() || "18",
+      wasteRate: wasteRate?.toString() || null,
       criticalStockLevel,
       isActive,
-      imageUrl,
+      images: images || [],
+      imageUrl: imageUrl || null,
       updatedAt: new Date(),
     }).where(eq(productsTable.id, id));
 
@@ -258,6 +271,62 @@ router.post("/:id/platform-codes", async (req, res) => {
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Platform kodları kaydedilemedi" });
+  }
+});
+
+// Warehouse stock summary from stock movements for a specific product
+router.get("/:id/warehouse-movements", async (req, res) => {
+  try {
+    const productId = parseInt(req.params.id);
+    const warehouses = await db.select().from(warehousesTable).where(eq(warehousesTable.isActive, true));
+    const movements = await db.select({
+      id: stockMovementsTable.id,
+      warehouseId: stockMovementsTable.warehouseId,
+      movementType: stockMovementsTable.movementType,
+      quantity: stockMovementsTable.quantity,
+      unitPrice: stockMovementsTable.unitPrice,
+      description: stockMovementsTable.description,
+      referenceNo: stockMovementsTable.referenceNo,
+      platform: stockMovementsTable.platform,
+      createdAt: stockMovementsTable.createdAt,
+    }).from(stockMovementsTable)
+      .where(eq(stockMovementsTable.productId, productId))
+      .orderBy(desc(stockMovementsTable.createdAt));
+
+    const warehouseSummary = warehouses.map(wh => {
+      const whMovements = movements.filter(m => m.warehouseId === wh.id);
+      const totalIn = whMovements.filter(m => m.movementType === "in").reduce((s, m) => s + m.quantity, 0);
+      const totalOut = whMovements.filter(m => m.movementType === "out").reduce((s, m) => s + m.quantity, 0);
+      return {
+        warehouseId: wh.id,
+        warehouseName: wh.name,
+        warehouseCode: wh.code,
+        totalIn,
+        totalOut,
+        net: totalIn - totalOut,
+      };
+    }).filter(wh => wh.totalIn > 0 || wh.totalOut > 0);
+
+    // Invoice / purchase history: movement type "in" with unit price
+    const purchaseHistory = movements
+      .filter(m => m.movementType === "in" && m.unitPrice)
+      .map(m => ({
+        id: m.id,
+        date: m.createdAt,
+        warehouseId: m.warehouseId,
+        warehouseName: warehouses.find(w => w.id === m.warehouseId)?.name || "-",
+        quantity: m.quantity,
+        unitPrice: m.unitPrice,
+        total: m.unitPrice ? (Number(m.unitPrice) * m.quantity).toFixed(2) : null,
+        referenceNo: m.referenceNo,
+        description: m.description,
+        platform: m.platform,
+      }));
+
+    res.json({ warehouseSummary, movements, purchaseHistory });
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Depo hareketleri alınamadı" });
   }
 });
 
