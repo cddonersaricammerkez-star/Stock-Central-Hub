@@ -26,6 +26,7 @@ export const warehouseReceiptItemsTable = pgTable("warehouse_receipt_items", {
   id: serial("id").primaryKey(),
   receiptId: integer("receipt_id").notNull(),
   productId: integer("product_id").notNull(),
+  warehouseId: integer("warehouse_id"), // per-item warehouse override (null = use receipt-level)
   quantity: integer("quantity").notNull(),
   unitPrice: numeric("unit_price", { precision: 12, scale: 4 }),
   notes: text("notes"),

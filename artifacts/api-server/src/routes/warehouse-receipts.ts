@@ -35,10 +35,12 @@ async function applyReceiptStock(receipt: any, items: any[]) {
     const productId = Number(item.productId);
     const qty = Number(item.quantity);
     const unitPrice = item.unitPrice ? String(item.unitPrice) : null;
+    // Per-item warehouse overrides receipt-level warehouse
+    const effectiveWarehouseId = item.warehouseId ? Number(item.warehouseId) : receipt.warehouseId;
 
     if (receipt.receiptType === "in") {
-      // Inbound: increase stock in the receipt's warehouse
-      await updateWarehouseStock(productId, receipt.warehouseId, qty);
+      // Inbound: increase stock in the item's (or receipt's) warehouse
+      await updateWarehouseStock(productId, effectiveWarehouseId, qty);
       await db.insert(stockMovementsTable).values({
         productId,
         warehouseId: receipt.warehouseId,

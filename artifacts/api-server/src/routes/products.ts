@@ -411,4 +411,26 @@ router.get("/:id/warehouse-movements", async (req, res) => {
   }
 });
 
+// GET /api/products/:id/warehouse-stock — warehouses where this product has stock (for irsaliye item-level depot selection)
+router.get("/:id/warehouse-stock", async (req, res) => {
+  try {
+    const productId = parseInt(req.params.id);
+    const stocks = await db
+      .select({
+        warehouseId: warehouseStockTable.warehouseId,
+        warehouseName: warehousesTable.name,
+        city: warehousesTable.city,
+        quantity: warehouseStockTable.quantity,
+      })
+      .from(warehouseStockTable)
+      .leftJoin(warehousesTable, eq(warehouseStockTable.warehouseId, warehousesTable.id))
+      .where(eq(warehouseStockTable.productId, productId))
+      .orderBy(desc(warehouseStockTable.quantity));
+    res.json(stocks.filter(s => s.quantity > 0));
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Depo stokları alınamadı" });
+  }
+});
+
 export default router;
