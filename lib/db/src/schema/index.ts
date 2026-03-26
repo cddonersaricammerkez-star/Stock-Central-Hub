@@ -7,3 +7,4 @@ export * from "./warehouse-stock";
 export * from "./stock-movements";
 export * from "./orders";
 export * from "./price-history";
+export * from "./warehouse-receipts";

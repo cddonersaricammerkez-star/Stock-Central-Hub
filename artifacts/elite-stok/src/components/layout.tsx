@@ -14,7 +14,9 @@ import {
   Boxes,
   AlertOctagon,
   Tags,
-  Users
+  Users,
+  PackagePlus,
+  PackageMinus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +29,8 @@ export function Layout({ children }: LayoutProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
     stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/inventory') || location.startsWith('/critical-stock'),
-    definitions: location.startsWith('/categories') || location.startsWith('/suppliers') || location.startsWith('/warehouses')
+    depot: location.startsWith('/warehouse-receipts') || location.startsWith('/warehouse-transfers') || location.startsWith('/warehouses'),
+    definitions: location.startsWith('/categories') || location.startsWith('/suppliers'),
   });
 
   const toggleMenu = (key: string) => {
@@ -106,6 +109,7 @@ export function Layout({ children }: LayoutProps) {
         <div className="flex-1 overflow-y-auto px-4 py-4 md:py-2 flex flex-col gap-2">
           <NavItem href="/" icon={LayoutDashboard} label="Dashboard" />
           
+          {/* Stok Yönetimi */}
           <NavGroup id="stock" icon={Package} label="Stok Yönetimi">
             <NavItem href="/products" icon={Package} label="Stok Kartları" />
             <NavItem href="/stock-movements?type=in" icon={ArrowRightLeft} label="Stok Girişleri" />
@@ -114,9 +118,29 @@ export function Layout({ children }: LayoutProps) {
             <NavItem href="/critical-stock" icon={AlertOctagon} label="Kritik Stoklar" />
           </NavGroup>
 
+          {/* Depo Yönetimi */}
+          <NavGroup id="depot" icon={Warehouse} label="Depo Yönetimi">
+            <NavItem href="/warehouses" icon={Warehouse} label="Depo Tanımları" />
+            <NavItem
+              href="/warehouse-receipts/in"
+              icon={PackagePlus}
+              label="Depo Girişleri"
+              isActive={location.startsWith("/warehouse-receipts/in")}
+            />
+            <NavItem
+              href="/warehouse-receipts/out"
+              icon={PackageMinus}
+              label="Depo Çıkışları"
+              isActive={location.startsWith("/warehouse-receipts/out")}
+            />
+            <NavItem href="/warehouse-transfers" icon={ArrowRightLeft} label="Transfer Raporu" />
+          </NavGroup>
+
+          {/* Sipariş Yönetimi */}
           <NavItem href="/orders" icon={ShoppingCart} label="Sipariş Yönetimi" />
           <NavItem href="/reports" icon={BarChart3} label="Raporlar" />
 
+          {/* Tanımlar */}
           <NavGroup id="definitions" icon={Settings} label="Tanımlar">
             <NavItem href="/categories" icon={Tags} label="Stok Grupları" />
             <NavItem href="/suppliers" icon={Users} label="Tedarikçiler" />

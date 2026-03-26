@@ -15,6 +15,9 @@ import Warehouses from "./pages/warehouses";
 import Orders from "./pages/orders";
 import Reports from "./pages/reports";
 import { Categories, Suppliers } from "./pages/definitions";
+import WarehouseReceiptsList from "./pages/warehouse-receipts-list";
+import WarehouseReceiptForm from "./pages/warehouse-receipt-form";
+import WarehouseTransfers from "./pages/warehouse-transfers";
 
 const queryClient = new QueryClient();
 
@@ -23,6 +26,8 @@ function Router() {
     <Layout>
       <Switch>
         <Route path="/" component={Dashboard} />
+
+        {/* Stok */}
         <Route path="/products" component={Products} />
         <Route path="/products/new" component={() => <ProductFormPage mode="new" />} />
         <Route path="/products/:id/edit">
@@ -31,7 +36,22 @@ function Router() {
         <Route path="/stock-movements" component={StockMovements} />
         <Route path="/inventory" component={Inventory} />
         <Route path="/critical-stock" component={CriticalStock} />
+
+        {/* Depo Yönetimi */}
         <Route path="/warehouses" component={Warehouses} />
+        <Route path="/warehouse-receipts/in" component={() => <WarehouseReceiptsList receiptType="in" />} />
+        <Route path="/warehouse-receipts/out" component={() => <WarehouseReceiptsList receiptType="out" />} />
+        <Route path="/warehouse-receipts/in/new" component={() => <WarehouseReceiptForm mode="new" receiptType="in" />} />
+        <Route path="/warehouse-receipts/out/new" component={() => <WarehouseReceiptForm mode="new" receiptType="out" />} />
+        <Route path="/warehouse-receipts/in/:id/edit">
+          {(params: { id: string }) => <WarehouseReceiptForm mode="edit" receiptType="in" receiptId={Number(params.id)} />}
+        </Route>
+        <Route path="/warehouse-receipts/out/:id/edit">
+          {(params: { id: string }) => <WarehouseReceiptForm mode="edit" receiptType="out" receiptId={Number(params.id)} />}
+        </Route>
+        <Route path="/warehouse-transfers" component={WarehouseTransfers} />
+
+        {/* Diğer */}
         <Route path="/orders" component={Orders} />
         <Route path="/reports" component={Reports} />
         <Route path="/categories" component={Categories} />
