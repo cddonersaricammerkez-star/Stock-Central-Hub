@@ -252,7 +252,7 @@ router.get("/:id/platform-codes", async (req, res) => {
 router.post("/:id/platform-codes", async (req, res) => {
   try {
     const productId = parseInt(req.params.id);
-    const codesData = req.body as Array<{ platform: string; platformProductCode: string; platformProductName?: string; isActive?: boolean }>;
+    const codesData = req.body as Array<{ platform: string; platformProductCode: string; platformProductName?: string; commissionRate?: number; isActive?: boolean }>;
 
     await db.delete(platformCodesTable).where(eq(platformCodesTable.productId, productId));
 
@@ -262,6 +262,7 @@ router.post("/:id/platform-codes", async (req, res) => {
         platform: c.platform,
         platformProductCode: c.platformProductCode,
         platformProductName: c.platformProductName,
+        commissionRate: c.commissionRate != null ? String(c.commissionRate) : null,
         isActive: c.isActive ?? true,
       })));
     }

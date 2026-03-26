@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, boolean, timestamp, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -8,6 +8,7 @@ export const platformCodesTable = pgTable("platform_codes", {
   platform: text("platform").notNull(), // trendyol | hepsiburada | amazon | tsoft
   platformProductCode: text("platform_product_code").notNull(),
   platformProductName: text("platform_product_name"),
+  commissionRate: numeric("commission_rate", { precision: 5, scale: 2 }),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

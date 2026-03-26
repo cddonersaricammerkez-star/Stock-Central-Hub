@@ -29,7 +29,7 @@ const PLATFORMS = [
 const VAT_RATES = ["0", "1", "8", "10", "18", "20"];
 const UNITS = ["Adet", "Kg", "Lt", "Mt", "Kutu", "Paket", "Set", "Çift", "Ton", "m²", "m³"];
 
-interface PlatformCode { platform: string; platformProductCode: string; platformProductName: string; salePrice?: string; images?: string[]; description?: string; }
+interface PlatformCode { platform: string; platformProductCode: string; platformProductName: string; salePrice?: string; commissionRate?: string; images?: string[]; description?: string; }
 interface ProductData { [key: string]: any }
 
 const inputCls = "bg-background border border-border rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground/50 w-full text-sm";
@@ -270,7 +270,7 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
   });
 
   const [platformCodes, setPlatformCodes] = useState<PlatformCode[]>(
-    PLATFORMS.map(p => ({ platform: p.id, platformProductCode: "", platformProductName: "", salePrice: "", images: [], description: "" }))
+    PLATFORMS.map(p => ({ platform: p.id, platformProductCode: "", platformProductName: "", salePrice: "", commissionRate: "", images: [], description: "" }))
   );
 
   const [warehouseData, setWarehouseData] = useState<any>(null);
@@ -319,6 +319,7 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                 platformProductCode: existing?.platformProductCode || "",
                 platformProductName: existing?.platformProductName || "",
                 salePrice: existing?.salePrice || "",
+                commissionRate: existing?.commissionRate != null ? String(existing.commissionRate) : "",
                 images: existing?.images || [],
                 description: existing?.description || "",
               };
@@ -356,7 +357,7 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
       const saved = await resp.json();
 
       // Save platform codes
-      const codesPayload = platformCodes.filter(p => p.platformProductCode || p.platformProductName);
+      const codesPayload = platformCodes.filter(p => p.platformProductCode || p.platformProductName || p.commissionRate);
       await fetch(`${BASE}/api/products/${saved.id}/platform-codes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -789,6 +790,28 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                       </Field>
                       <Field label="Platform Satış Fiyatı (₺)">
                         <input type="number" step="0.01" min="0" value={pc.salePrice} onChange={e => updatePlatform(plat.id, "salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+                      </Field>
+                      <Field label="Komisyon Oranı (%)">
+                        <div className="relative">
+                          <input
+                            type="number" step="0.01" min="0" max="100"
+                            value={pc.commissionRate}
+                            onChange={e => updatePlatform(plat.id, "commissionRate", e.target.value)}
+                            className={inputCls + " pr-8"}
+                            placeholder="0.00"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm font-bold">%</span>
+                        </div>
+                        {pc.commissionRate && pc.salePrice && (
+                          <p className="text-xs text-muted-foreground mt-1.5">
+                            Komisyon tutarı: <span className={`font-semibold`} style={{ color: plat.color }}>
+                              ₺{(Number(pc.salePrice) * Number(pc.commissionRate) / 100).toFixed(2)}
+                            </span>
+                            {" "}— Net gelir: <span className="font-semibold text-emerald-400">
+                              ₺{(Number(pc.salePrice) * (1 - Number(pc.commissionRate) / 100)).toFixed(2)}
+                            </span>
+                          </p>
+                        )}
                       </Field>
                     </div>
 
