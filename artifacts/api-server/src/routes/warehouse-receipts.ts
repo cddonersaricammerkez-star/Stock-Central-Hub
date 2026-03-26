@@ -74,6 +74,20 @@ async function applyReceiptStock(receipt: any, items: any[]) {
         referenceNo: receipt.receiptNo,
         platform: "manual",
       });
+      // If transfer out: also increase stock in the target warehouse
+      if (receipt.entryType === "transfer" && receipt.targetWarehouseId) {
+        await updateWarehouseStock(productId, receipt.targetWarehouseId, qty);
+        await db.insert(stockMovementsTable).values({
+          productId,
+          warehouseId: receipt.targetWarehouseId,
+          movementType: "in",
+          quantity: qty,
+          unitPrice,
+          description: `Transfer Giriş — ${receipt.receiptNo}`,
+          referenceNo: receipt.receiptNo,
+          platform: "manual",
+        });
+      }
     }
   }
 }
