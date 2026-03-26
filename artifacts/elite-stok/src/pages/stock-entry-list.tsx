@@ -39,8 +39,11 @@ export default function StockEntryList({ entryType }: Props) {
 
   useEffect(() => { load(); }, [entryType]);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("Bu girişi silmek istediğinizden emin misiniz?")) return;
+  const handleDelete = async (id: number, status: string) => {
+    const msg = status === "confirmed"
+      ? "Bu onaylanmış fişi silmek istediğinizden emin misiniz?\n\nSTOK HAREKETLERİ OTOMATIK GERİ ALINACAK."
+      : "Bu fişi silmek istediğinizden emin misiniz?";
+    if (!confirm(msg)) return;
     setDeleting(id);
     await fetch(`${BASE}/api/warehouse-receipts/${id}`, { method: "DELETE" });
     setDeleting(null);
@@ -201,16 +204,14 @@ export default function StockEntryList({ entryType }: Props) {
                           <Pencil className="w-4 h-4" />
                         </button>
                       </Link>
-                      {r.status === "draft" && (
-                        <button
-                          onClick={() => handleDelete(r.id)}
-                          disabled={deleting === r.id}
-                          title="Sil"
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                      <button
+                        onClick={() => handleDelete(r.id, r.status)}
+                        disabled={deleting === r.id}
+                        title={r.status === "confirmed" ? "Sil (stok otomatik geri alınır)" : "Sil"}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </td>
                 </tr>

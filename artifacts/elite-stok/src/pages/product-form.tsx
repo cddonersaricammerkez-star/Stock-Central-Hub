@@ -744,40 +744,65 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                 <div className="p-8 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-primary" /></div>
               ) : (
                 <>
+                  {/* Current stock per warehouse (from warehouseStockTable) */}
+                  <SectionTitle>Depo Dağılımı (Anlık Stok)</SectionTitle>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {warehouseData?.warehouseSummary?.length === 0 && (
+                    {(!warehouseData?.warehouseStocks || warehouseData.warehouseStocks.length === 0) && (
                       <div className="col-span-3 bg-secondary/20 rounded-xl p-6 text-center text-muted-foreground">
-                        <p>Bu ürün için henüz stok hareketi bulunmuyor.</p>
+                        <Warehouse className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                        <p>Bu ürün için henüz depo stoku bulunmuyor.</p>
                       </div>
                     )}
-                    {warehouseData?.warehouseSummary?.map((wh: any) => (
+                    {warehouseData?.warehouseStocks?.map((wh: any) => (
                       <div key={wh.warehouseId} className="bg-secondary/20 border border-border rounded-xl p-4">
                         <div className="font-semibold text-white mb-3 flex items-center gap-2">
                           <Warehouse className="w-4 h-4 text-primary" />
                           {wh.warehouseName}
                           <span className="text-xs text-muted-foreground ml-auto">{wh.warehouseCode}</span>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 text-center text-sm">
-                          <div className="bg-emerald-500/10 rounded-lg p-2">
-                            <div className="text-xs text-muted-foreground">Giriş</div>
-                            <div className="font-bold text-emerald-400">{wh.totalIn}</div>
-                          </div>
-                          <div className="bg-red-500/10 rounded-lg p-2">
-                            <div className="text-xs text-muted-foreground">Çıkış</div>
-                            <div className="font-bold text-red-400">{wh.totalOut}</div>
-                          </div>
-                          <div className="bg-primary/10 rounded-lg p-2">
-                            <div className="text-xs text-muted-foreground">Net</div>
-                            <div className={`font-bold ${wh.net >= 0 ? 'text-primary' : 'text-destructive'}`}>{wh.net}</div>
-                          </div>
+                        <div className="text-center">
+                          <div className="text-3xl font-bold text-primary">{wh.quantity}</div>
+                          <div className="text-xs text-muted-foreground mt-1">adet mevcut stok</div>
                         </div>
                       </div>
                     ))}
                   </div>
 
+                  {/* Movements summary section */}
+                  {warehouseData?.warehouseSummary?.length > 0 && (
+                    <div className="mt-2">
+                      <SectionTitle>Hareket Özeti (Kümülatif)</SectionTitle>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-3">
+                        {warehouseData.warehouseSummary.map((wh: any) => (
+                          <div key={wh.warehouseId} className="bg-secondary/10 border border-border/50 rounded-xl p-4">
+                            <div className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+                              <Warehouse className="w-3.5 h-3.5 text-muted-foreground" />
+                              {wh.warehouseName}
+                              <span className="text-xs text-muted-foreground ml-auto">{wh.warehouseCode}</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 text-center text-sm">
+                              <div className="bg-emerald-500/10 rounded-lg p-2">
+                                <div className="text-xs text-muted-foreground">Giriş</div>
+                                <div className="font-bold text-emerald-400">{wh.totalIn}</div>
+                              </div>
+                              <div className="bg-red-500/10 rounded-lg p-2">
+                                <div className="text-xs text-muted-foreground">Çıkış</div>
+                                <div className="font-bold text-red-400">{wh.totalOut}</div>
+                              </div>
+                              <div className="bg-primary/10 rounded-lg p-2">
+                                <div className="text-xs text-muted-foreground">Net</div>
+                                <div className={`font-bold ${wh.net >= 0 ? 'text-primary' : 'text-destructive'}`}>{wh.net}</div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Recent movements table */}
                   {warehouseData?.movements?.length > 0 && (
-                    <div className="mt-4">
+                    <div className="mt-2">
                       <SectionTitle>Son Stok Hareketleri</SectionTitle>
                       <div className="mt-3 rounded-xl border border-border overflow-hidden">
                         <table className="w-full text-sm">

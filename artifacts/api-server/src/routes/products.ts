@@ -296,6 +296,17 @@ router.get("/:id/warehouse-movements", async (req, res) => {
   try {
     const productId = parseInt(req.params.id);
     const warehouses = await db.select().from(warehousesTable).where(eq(warehousesTable.isActive, true));
+
+    // Current stock from warehouseStockTable (actual persisted stock)
+    const warehouseStocks = await db.select({
+      warehouseId: warehouseStockTable.warehouseId,
+      warehouseName: warehousesTable.name,
+      warehouseCode: warehousesTable.code,
+      quantity: warehouseStockTable.quantity,
+    }).from(warehouseStockTable)
+      .leftJoin(warehousesTable, eq(warehouseStockTable.warehouseId, warehousesTable.id))
+      .where(eq(warehouseStockTable.productId, productId));
+
     const movements = await db.select({
       id: stockMovementsTable.id,
       warehouseId: stockMovementsTable.warehouseId,
@@ -347,7 +358,7 @@ router.get("/:id/warehouse-movements", async (req, res) => {
     const averageCost = totalQty > 0 ? (totalValue / totalQty) : null;
     const averageCostCurrency = "TRY";
 
-    res.json({ warehouseSummary, movements, purchaseHistory, averageCost, averageCostCurrency });
+    res.json({ warehouseSummary, warehouseStocks, movements, purchaseHistory, averageCost, averageCostCurrency });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Depo hareketleri alınamadı" });

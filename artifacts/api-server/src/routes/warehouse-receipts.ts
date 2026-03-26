@@ -301,10 +301,26 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-// DELETE /api/warehouse-receipts/:id  (only draft)
+// DELETE /api/warehouse-receipts/:id
 router.delete("/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
+    // Fetch the receipt to check status
+    const [receipt] = await db.select().from(warehouseReceiptsTable).where(eq(warehouseReceiptsTable.id, id));
+    if (!receipt) return res.status(404).json({ error: "Fiş bulunamadı" });
+
+    // If confirmed, reverse all associated stock movements
+    if (receipt.status === "confirmed") {
+      const movements = await db.select().from(stockMovementsTable)
+        .where(eq(stockMovementsTable.referenceNo, receipt.receiptNo));
+      for (const mv of movements) {
+        // Reverse: "in" becomes negative delta, "out" becomes positive delta
+        const delta = mv.movementType === "in" ? -mv.quantity : mv.quantity;
+        await updateWarehouseStock(mv.productId, mv.warehouseId, delta);
+      }
+      await db.delete(stockMovementsTable).where(eq(stockMovementsTable.referenceNo, receipt.receiptNo));
+    }
+
     await db.delete(warehouseReceiptItemsTable).where(eq(warehouseReceiptItemsTable.receiptId, id));
     await db.delete(warehouseReceiptsTable).where(eq(warehouseReceiptsTable.id, id));
     res.json({ ok: true });
