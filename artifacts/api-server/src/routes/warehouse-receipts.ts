@@ -8,6 +8,8 @@ import {
   productsTable,
   warehouseStockTable,
   stockMovementsTable,
+  ordersTable,
+  orderItemsTable,
 } from "@workspace/db/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 
@@ -131,6 +133,10 @@ router.get("/", async (req, res) => {
         receiptDate: warehouseReceiptsTable.receiptDate,
         status: warehouseReceiptsTable.status,
         notes: warehouseReceiptsTable.notes,
+        orderId: warehouseReceiptsTable.orderId,
+        customerName: warehouseReceiptsTable.customerName,
+        customerAddress: warehouseReceiptsTable.customerAddress,
+        orderNo: sql<string | null>`(select order_no from orders where id = ${warehouseReceiptsTable.orderId})`,
         createdAt: warehouseReceiptsTable.createdAt,
       })
       .from(warehouseReceiptsTable)
@@ -155,6 +161,7 @@ router.get("/", async (req, res) => {
       ...r,
       productCount: Number(summaryMap[r.id]?.productCount || 0),
       totalQty: Number(summaryMap[r.id]?.totalQty || 0),
+      itemCount: Number(summaryMap[r.id]?.productCount || 0),
     }));
 
     res.json(result);
@@ -185,6 +192,10 @@ router.get("/:id", async (req, res) => {
         receiptDate: warehouseReceiptsTable.receiptDate,
         status: warehouseReceiptsTable.status,
         notes: warehouseReceiptsTable.notes,
+        orderId: warehouseReceiptsTable.orderId,
+        customerName: warehouseReceiptsTable.customerName,
+        customerAddress: warehouseReceiptsTable.customerAddress,
+        orderNo: sql<string | null>`(select order_no from orders where id = ${warehouseReceiptsTable.orderId})`,
         createdAt: warehouseReceiptsTable.createdAt,
       })
       .from(warehouseReceiptsTable)
@@ -201,7 +212,7 @@ router.get("/:id", async (req, res) => {
         receiptId: warehouseReceiptItemsTable.receiptId,
         productId: warehouseReceiptItemsTable.productId,
         productName: productsTable.name,
-        productSku: productsTable.sku,
+        sku: productsTable.sku,
         quantity: warehouseReceiptItemsTable.quantity,
         unitPrice: warehouseReceiptItemsTable.unitPrice,
         notes: warehouseReceiptItemsTable.notes,
@@ -220,7 +231,7 @@ router.get("/:id", async (req, res) => {
 // POST /api/warehouse-receipts
 router.post("/", async (req, res) => {
   try {
-    const { receiptType, module: mod, referenceNo, warehouseId, targetWarehouseId, supplierId, receiptDate, entryType, status, notes, items } = req.body;
+    const { receiptType, module: mod, referenceNo, orderId, customerName, customerAddress, warehouseId, targetWarehouseId, supplierId, receiptDate, entryType, status, notes, items } = req.body;
 
     const receiptNo = await generateReceiptNo(receiptType);
 
@@ -231,6 +242,9 @@ router.post("/", async (req, res) => {
         receiptType,
         module: mod || "warehouse",
         referenceNo: referenceNo || null,
+        orderId: orderId ? Number(orderId) : null,
+        customerName: customerName || null,
+        customerAddress: customerAddress || null,
         warehouseId: Number(warehouseId),
         targetWarehouseId: targetWarehouseId ? Number(targetWarehouseId) : null,
         supplierId: supplierId ? Number(supplierId) : null,
@@ -256,6 +270,10 @@ router.post("/", async (req, res) => {
     // If created directly as confirmed, apply stock changes immediately
     if (receipt.status === "confirmed" && insertedItems.length > 0) {
       await applyReceiptStock(receipt, insertedItems);
+      // If irsaliye + linked order, update order status → shipped
+      if (receipt.module === "irsaliye" && receipt.orderId) {
+        await db.update(ordersTable).set({ status: "shipped", updatedAt: new Date() }).where(eq(ordersTable.id, receipt.orderId));
+      }
     }
 
     res.status(201).json(receipt);
@@ -311,6 +329,10 @@ router.put("/:id", async (req, res) => {
       const currentItems = await db.select().from(warehouseReceiptItemsTable)
         .where(eq(warehouseReceiptItemsTable.receiptId, id));
       await applyReceiptStock(receipt, currentItems);
+      // If irsaliye + linked order, update order status → shipped
+      if (receipt.module === "irsaliye" && receipt.orderId) {
+        await db.update(ordersTable).set({ status: "shipped", updatedAt: new Date() }).where(eq(ordersTable.id, receipt.orderId));
+      }
     }
 
     res.json(receipt);

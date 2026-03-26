@@ -20,6 +20,7 @@ import OrdersConfirmed from "./pages/orders-confirmed";
 import OrdersShipments from "./pages/orders-shipments";
 import OrdersFatura from "./pages/orders-fatura";
 import OrderForm from "./pages/order-form";
+import IrsaliyeForm from "./pages/irsaliye-form";
 import Reports from "./pages/reports";
 import { Categories, Suppliers } from "./pages/definitions";
 import WarehouseReceiptsList from "./pages/warehouse-receipts-list";
@@ -75,6 +76,7 @@ function Router() {
         <Route path="/orders/new" component={() => <OrderForm />} />
         <Route path="/orders/online" component={OrdersOnline} />
         <Route path="/orders/confirmed" component={OrdersConfirmed} />
+        <Route path="/orders/shipments/new" component={() => <IrsaliyeForm />} />
         <Route path="/orders/shipments" component={OrdersShipments} />
         <Route path="/orders/invoices" component={OrdersFatura} />
         <Route path="/orders/:id/edit">

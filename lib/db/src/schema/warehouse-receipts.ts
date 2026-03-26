@@ -6,13 +6,16 @@ export const warehouseReceiptsTable = pgTable("warehouse_receipts", {
   id: serial("id").primaryKey(),
   receiptNo: text("receipt_no").notNull().unique(),
   receiptType: text("receipt_type").notNull(), // in | out | transfer
-  module: text("module").notNull().default("warehouse"), // warehouse | stock
+  module: text("module").notNull().default("warehouse"), // warehouse | stock | irsaliye
   referenceNo: text("reference_no"), // user-entered İrsaliye/Fatura No (for stock module)
+  orderId: integer("order_id"), // linked order for irsaliye module
+  customerName: text("customer_name"), // denormalized from order for irsaliye
+  customerAddress: text("customer_address"), // denormalized from order for irsaliye
   warehouseId: integer("warehouse_id").notNull(),
   targetWarehouseId: integer("target_warehouse_id"), // for transfers
   supplierId: integer("supplier_id"),
   receiptDate: date("receipt_date").notNull(),
-  entryType: text("entry_type").notNull().default("purchase"), // purchase | return | count | transfer | other
+  entryType: text("entry_type").notNull().default("purchase"), // purchase | return | count | transfer | exit | other
   status: text("status").notNull().default("draft"), // draft | confirmed | cancelled
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
