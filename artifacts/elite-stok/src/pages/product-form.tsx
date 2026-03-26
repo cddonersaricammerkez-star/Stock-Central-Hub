@@ -264,10 +264,15 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
     brand: "", model: "", color: "",
     unit: "Adet", packageUnit: "Adet", packageQuantity: "",
     cost: "", purchasePrice: "", salePrice: "",
+    currency: "TRY",
     vatRate: "18", wasteRate: "", criticalStockLevel: 5,
     images: [] as string[], imageUrl: "",
     isActive: true,
   });
+
+  const [priceHistory, setPriceHistory] = useState<any[]>([]);
+  const [platformPriceHistory, setPlatformPriceHistory] = useState<Record<string, any[]>>({});
+  const [updatingPlatformPrice, setUpdatingPlatformPrice] = useState<Record<string, boolean>>({});
 
   const [platformCodes, setPlatformCodes] = useState<PlatformCode[]>(
     PLATFORMS.map(p => ({ platform: p.id, platformProductCode: "", platformProductName: "", salePrice: "", commissionRate: "", images: [], description: "" }))
@@ -304,6 +309,7 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
             cost: data.cost || "",
             purchasePrice: data.purchasePrice || "",
             salePrice: data.salePrice || "",
+            currency: data.currency || "TRY",
             vatRate: data.vatRate || "18",
             wasteRate: data.wasteRate || "",
             criticalStockLevel: data.criticalStockLevel || 5,
@@ -337,6 +343,28 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
         .then(r => r.json())
         .then(data => { setWarehouseData(data); setLoadingWarehouse(false); })
         .catch(() => setLoadingWarehouse(false));
+    }
+  }, [activeTab, productId, mode]);
+
+  // Load price history when pricing or marketplace tab is active
+  useEffect(() => {
+    if (!productId || mode !== "edit") return;
+    if (activeTab === "pricing") {
+      fetch(`${BASE}/api/products/${productId}/price-history`)
+        .then(r => r.json())
+        .then(data => setPriceHistory(Array.isArray(data) ? data.filter((h: any) => h.priceType === "main") : []));
+    }
+    if (activeTab === "marketplace") {
+      fetch(`${BASE}/api/products/${productId}/price-history`)
+        .then(r => r.json())
+        .then(data => {
+          if (!Array.isArray(data)) return;
+          const grouped: Record<string, any[]> = {};
+          PLATFORMS.forEach(p => {
+            grouped[p.id] = data.filter((h: any) => h.priceType === p.id);
+          });
+          setPlatformPriceHistory(grouped);
+        });
     }
   }, [activeTab, productId, mode]);
 
@@ -378,6 +406,33 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
     setPlatformCodes(prev => prev.map(p => p.platform === pid ? { ...p, [field]: value } : p));
   };
 
+  const handlePlatformPriceUpdate = async (platformId: string) => {
+    if (!productId) return;
+    const pc = platformCodes.find(p => p.platform === platformId);
+    if (!pc?.salePrice) { alert("Fiyat giriniz."); return; }
+    setUpdatingPlatformPrice(prev => ({ ...prev, [platformId]: true }));
+    try {
+      await fetch(`${BASE}/api/products/${productId}/price-history`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ priceType: platformId, price: Number(pc.salePrice), currency: "TRY", note: `${PLATFORMS.find(p => p.id === platformId)?.label} fiyatı güncellendi` }),
+      });
+      // Refresh platform history
+      fetch(`${BASE}/api/products/${productId}/price-history`)
+        .then(r => r.json())
+        .then(data => {
+          if (!Array.isArray(data)) return;
+          const grouped: Record<string, any[]> = {};
+          PLATFORMS.forEach(p => { grouped[p.id] = data.filter((h: any) => h.priceType === p.id); });
+          setPlatformPriceHistory(grouped);
+        });
+    } catch {
+      alert("Fiyat güncellenemedi.");
+    } finally {
+      setUpdatingPlatformPrice(prev => ({ ...prev, [platformId]: false }));
+    }
+  };
+
 
   return (
     <div className="flex flex-col h-full">
@@ -388,7 +443,7 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-2xl font-bold">{mode === "new" ? "Yeni Stok Kartı" : "Stok Kartı Düzenle"}</h1>
+            <h1 className="text-2xl font-bold">{mode === "new" ? "Yeni Stok Kartı" : (form.name || "Stok Kartı Düzenle")}</h1>
             <p className="text-sm text-muted-foreground mt-0.5">{mode === "edit" ? form.sku : "Tüm bilgileri doldurun ve kaydedin"}</p>
           </div>
         </div>
@@ -531,13 +586,18 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
             <div className="flex flex-col gap-6 max-w-3xl">
               <SectionTitle>Satış & Maliyet</SectionTitle>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Field label="Birim Fiyat (Satış) ₺">
-                  <input type="number" step="0.01" min="0" value={form.salePrice} onChange={e => set("salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+                <Field label="Birim Fiyat (Satış)">
+                  <div className="flex gap-2">
+                    <select value={form.currency} onChange={e => set("currency", e.target.value)} className={`${selectCls} w-28 flex-shrink-0`}>
+                      {["TRY","USD","EUR","GBP","AED","SAR"].map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <input type="number" step="0.01" min="0" value={form.salePrice} onChange={e => set("salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+                  </div>
                 </Field>
-                <Field label="Maliyet ₺">
+                <Field label="Maliyet">
                   <input type="number" step="0.01" min="0" value={form.cost} onChange={e => set("cost", e.target.value)} className={inputCls} placeholder="0.00" />
                 </Field>
-                <Field label="Alış Fiyatı ₺">
+                <Field label="Alış Fiyatı">
                   <input type="number" step="0.01" min="0" value={form.purchasePrice} onChange={e => set("purchasePrice", e.target.value)} className={inputCls} placeholder="0.00" />
                 </Field>
                 <Field label="KDV Oranı (%)">
@@ -574,11 +634,11 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                 <div className="bg-secondary/30 border border-border rounded-xl p-4 grid grid-cols-3 gap-4 text-center">
                   <div>
                     <div className="text-xs text-muted-foreground mb-1">Brüt Satış</div>
-                    <div className="text-lg font-bold text-primary">₺{form.salePrice ? Number(form.salePrice).toFixed(2) : "0.00"}</div>
+                    <div className="text-lg font-bold text-primary">{form.currency !== "TRY" ? form.currency + " " : "₺"}{form.salePrice ? Number(form.salePrice).toFixed(2) : "0.00"}</div>
                   </div>
                   <div>
                     <div className="text-xs text-muted-foreground mb-1">KDV'li Satış</div>
-                    <div className="text-lg font-bold text-emerald-400">₺{form.salePrice && form.vatRate ? (Number(form.salePrice) * (1 + Number(form.vatRate) / 100)).toFixed(2) : "0.00"}</div>
+                    <div className="text-lg font-bold text-emerald-400">{form.currency !== "TRY" ? form.currency + " " : "₺"}{form.salePrice && form.vatRate ? (Number(form.salePrice) * (1 + Number(form.vatRate) / 100)).toFixed(2) : "0.00"}</div>
                   </div>
                   <div>
                     <div className="text-xs text-muted-foreground mb-1">Kar Marjı</div>
@@ -586,6 +646,39 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                       {form.salePrice && form.cost ? `%${(((Number(form.salePrice) - Number(form.cost)) / Number(form.salePrice)) * 100).toFixed(1)}` : "-"}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* Ana Fiyat Geçmişi */}
+              {mode === "edit" && (
+                <div>
+                  <SectionTitle>Ana Fiyat Geçmişi</SectionTitle>
+                  {priceHistory.length === 0 ? (
+                    <div className="mt-3 text-center text-muted-foreground text-sm py-6 border border-dashed border-border rounded-xl">Henüz fiyat değişikliği kaydı yok. Kaydettiğinizde otomatik olarak tutulur.</div>
+                  ) : (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-border">
+                      <table className="w-full text-sm text-left">
+                        <thead className="bg-secondary/60 text-muted-foreground">
+                          <tr>
+                            <th className="px-4 py-3 font-semibold">Tarih</th>
+                            <th className="px-4 py-3 font-semibold text-right">Fiyat</th>
+                            <th className="px-4 py-3 font-semibold">Döviz</th>
+                            <th className="px-4 py-3 font-semibold">Not</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {priceHistory.map((h: any) => (
+                            <tr key={h.id} className="hover:bg-secondary/20">
+                              <td className="px-4 py-2.5 text-muted-foreground text-xs">{new Date(h.createdAt).toLocaleString("tr-TR")}</td>
+                              <td className="px-4 py-2.5 font-bold text-primary text-right">{Number(h.price).toFixed(2)}</td>
+                              <td className="px-4 py-2.5 text-xs font-mono text-muted-foreground">{h.currency}</td>
+                              <td className="px-4 py-2.5 text-xs text-muted-foreground">{h.note || "-"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -789,7 +882,20 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                         <input value={pc.platformProductName} onChange={e => updatePlatform(plat.id, "platformProductName", e.target.value)} className={inputCls} placeholder={`${plat.label}'daki ürün adı`} />
                       </Field>
                       <Field label="Platform Satış Fiyatı (₺)">
-                        <input type="number" step="0.01" min="0" value={pc.salePrice} onChange={e => updatePlatform(plat.id, "salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+                        <div className="flex gap-2">
+                          <input type="number" step="0.01" min="0" value={pc.salePrice} onChange={e => updatePlatform(plat.id, "salePrice", e.target.value)} className={inputCls} placeholder="0.00" />
+                          {mode === "edit" && (
+                            <button
+                              type="button"
+                              onClick={() => handlePlatformPriceUpdate(plat.id)}
+                              disabled={updatingPlatformPrice[plat.id]}
+                              className="px-3 py-2.5 rounded-xl text-xs font-bold border transition-all whitespace-nowrap flex-shrink-0 disabled:opacity-50"
+                              style={{ borderColor: plat.color, color: plat.color, background: `${plat.color}15` }}
+                            >
+                              {updatingPlatformPrice[plat.id] ? "..." : "Fiyatı Güncelle"}
+                            </button>
+                          )}
+                        </div>
                       </Field>
                       <Field label="Komisyon Oranı (%)">
                         <div className="relative">
@@ -827,6 +933,40 @@ export default function ProductFormPage({ mode, productId }: { mode: "new" | "ed
                         onRemove={(idx) => updatePlatform(plat.id, "images", (pc.images || []).filter((_: string, i: number) => i !== idx))}
                       />
                     </div>
+
+                    {/* Platform Fiyat Geçmişi */}
+                    {mode === "edit" && (
+                      <div>
+                        <div className="flex items-center gap-3 mt-2">
+                          <h4 className="text-xs font-bold uppercase tracking-widest whitespace-nowrap" style={{ color: plat.color }}>Fiyat Geçmişi</h4>
+                          <div className="flex-1 h-px" style={{ backgroundColor: plat.color + "30" }} />
+                        </div>
+                        {(platformPriceHistory[plat.id] || []).length === 0 ? (
+                          <div className="mt-2 text-center text-muted-foreground text-xs py-4 border border-dashed border-border rounded-xl">Fiyat geçmişi yok. "Fiyatı Güncelle" ile kayıt oluşturabilirsiniz.</div>
+                        ) : (
+                          <div className="mt-2 overflow-hidden rounded-xl border border-border">
+                            <table className="w-full text-xs text-left">
+                              <thead className="bg-secondary/40 text-muted-foreground">
+                                <tr>
+                                  <th className="px-4 py-2.5 font-semibold">Tarih</th>
+                                  <th className="px-4 py-2.5 font-semibold text-right">Fiyat (₺)</th>
+                                  <th className="px-4 py-2.5 font-semibold">Not</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border">
+                                {(platformPriceHistory[plat.id] || []).map((h: any) => (
+                                  <tr key={h.id} className="hover:bg-secondary/20">
+                                    <td className="px-4 py-2 text-muted-foreground">{new Date(h.createdAt).toLocaleString("tr-TR")}</td>
+                                    <td className="px-4 py-2 font-bold text-right" style={{ color: plat.color }}>{Number(h.price).toFixed(2)}</td>
+                                    <td className="px-4 py-2 text-muted-foreground">{h.note || "-"}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}

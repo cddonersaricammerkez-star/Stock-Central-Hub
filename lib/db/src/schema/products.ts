@@ -21,6 +21,7 @@ export const productsTable = pgTable("products", {
   cost: numeric("cost", { precision: 12, scale: 2 }),
   purchasePrice: numeric("purchase_price", { precision: 12, scale: 2 }),
   salePrice: numeric("sale_price", { precision: 12, scale: 2 }),
+  currency: text("currency").notNull().default("TRY"),
   vatRate: numeric("vat_rate", { precision: 5, scale: 2 }).default("18"),
   wasteRate: numeric("waste_rate", { precision: 5, scale: 2 }),
   criticalStockLevel: integer("critical_stock_level").notNull().default(5),

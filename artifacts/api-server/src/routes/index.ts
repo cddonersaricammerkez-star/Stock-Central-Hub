@@ -8,11 +8,13 @@ import ordersRouter from "./orders";
 import categoriesRouter from "./categories";
 import suppliersRouter from "./suppliers";
 import dashboardRouter from "./dashboard";
+import priceHistoryRouter from "./price-history";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use("/products", productsRouter);
+router.use("/products/:id/price-history", priceHistoryRouter);
 router.use("/stock-movements", stockMovementsRouter);
 router.use(inventoryRouter);
 router.use("/warehouses", warehousesRouter);

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, productsTable, categoriesTable, suppliersTable, platformCodesTable, warehouseStockTable, warehousesTable, stockMovementsTable } from "@workspace/db";
+import { db, productsTable, categoriesTable, suppliersTable, platformCodesTable, warehouseStockTable, warehousesTable, stockMovementsTable, priceHistoryTable } from "@workspace/db";
 import { eq, ilike, and, desc } from "drizzle-orm";
 
 const router = Router();
@@ -185,9 +185,13 @@ router.put("/:id", async (req, res) => {
       sku, barcode, name, description, descriptionHtml,
       categoryId, subCategoryId, supplierId,
       brand, model, color, unit, packageUnit, packageQuantity,
-      cost, purchasePrice, salePrice, vatRate, wasteRate,
+      cost, purchasePrice, salePrice, currency, vatRate, wasteRate,
       criticalStockLevel, isActive, images, imageUrl,
     } = req.body;
+
+    // Fetch current price to detect changes
+    const [current] = await db.select({ salePrice: productsTable.salePrice, currency: productsTable.currency })
+      .from(productsTable).where(eq(productsTable.id, id));
 
     await db.update(productsTable).set({
       sku,
@@ -207,6 +211,7 @@ router.put("/:id", async (req, res) => {
       cost: cost?.toString() || null,
       purchasePrice: purchasePrice?.toString() || null,
       salePrice: salePrice?.toString() || null,
+      currency: currency || "TRY",
       vatRate: vatRate?.toString() || "18",
       wasteRate: wasteRate?.toString() || null,
       criticalStockLevel,
@@ -215,6 +220,17 @@ router.put("/:id", async (req, res) => {
       imageUrl: imageUrl || null,
       updatedAt: new Date(),
     }).where(eq(productsTable.id, id));
+
+    // Auto-log price change if salePrice changed
+    if (current && salePrice != null && String(salePrice) !== String(current.salePrice || "")) {
+      await db.insert(priceHistoryTable).values({
+        productId: id,
+        priceType: "main",
+        price: String(salePrice),
+        currency: currency || "TRY",
+        note: `Ana fiyat güncellendi (önceki: ${current.salePrice || "-"} ${current.currency || "TRY"})`,
+      });
+    }
 
     const product = await getProductWithDetails(id);
     if (!product) return res.status(404).json({ error: "Ürün bulunamadı" });
