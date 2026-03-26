@@ -27,7 +27,7 @@ export function Layout({ children }: LayoutProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
     stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/inventory') || location.startsWith('/critical-stock'),
-    definitions: location.startsWith('/categories') || location.startsWith('/suppliers')
+    definitions: location.startsWith('/categories') || location.startsWith('/suppliers') || location.startsWith('/warehouses')
   });
 
   const toggleMenu = (key: string) => {
@@ -114,13 +114,13 @@ export function Layout({ children }: LayoutProps) {
             <NavItem href="/critical-stock" icon={AlertOctagon} label="Kritik Stoklar" />
           </NavGroup>
 
-          <NavItem href="/warehouses" icon={Warehouse} label="Depo Yönetimi" />
           <NavItem href="/orders" icon={ShoppingCart} label="Sipariş Yönetimi" />
           <NavItem href="/reports" icon={BarChart3} label="Raporlar" />
 
           <NavGroup id="definitions" icon={Settings} label="Tanımlar">
-            <NavItem href="/categories" icon={Tags} label="Kategoriler" />
+            <NavItem href="/categories" icon={Tags} label="Stok Grupları" />
             <NavItem href="/suppliers" icon={Users} label="Tedarikçiler" />
+            <NavItem href="/warehouses" icon={Warehouse} label="Depolar" />
           </NavGroup>
         </div>
 
