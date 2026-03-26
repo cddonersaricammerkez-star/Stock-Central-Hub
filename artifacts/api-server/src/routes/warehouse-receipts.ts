@@ -6,10 +6,77 @@ import {
   warehousesTable,
   suppliersTable,
   productsTable,
+  warehouseStockTable,
+  stockMovementsTable,
 } from "@workspace/db/schema";
 import { eq, desc, and, sql } from "drizzle-orm";
 
 const router = Router();
+
+// Helper: upsert warehouse_stock (add or subtract qty)
+async function updateWarehouseStock(productId: number, warehouseId: number, delta: number) {
+  const existing = await db.select().from(warehouseStockTable)
+    .where(and(eq(warehouseStockTable.productId, productId), eq(warehouseStockTable.warehouseId, warehouseId)))
+    .limit(1);
+  if (existing.length > 0) {
+    await db.update(warehouseStockTable)
+      .set({ quantity: sql`${warehouseStockTable.quantity} + ${delta}`, updatedAt: new Date() })
+      .where(and(eq(warehouseStockTable.productId, productId), eq(warehouseStockTable.warehouseId, warehouseId)));
+  } else {
+    await db.insert(warehouseStockTable).values({ productId, warehouseId, quantity: Math.max(0, delta) });
+  }
+}
+
+// Helper: apply stock changes when confirming a receipt
+async function applyReceiptStock(receipt: any, items: any[]) {
+  for (const item of items) {
+    const productId = Number(item.productId);
+    const qty = Number(item.quantity);
+    const unitPrice = item.unitPrice ? String(item.unitPrice) : null;
+
+    if (receipt.receiptType === "in") {
+      // Inbound: increase stock in the receipt's warehouse
+      await updateWarehouseStock(productId, receipt.warehouseId, qty);
+      await db.insert(stockMovementsTable).values({
+        productId,
+        warehouseId: receipt.warehouseId,
+        movementType: "in",
+        quantity: qty,
+        unitPrice,
+        description: `${receipt.entryType === "purchase" ? "Alım" : receipt.entryType === "return" ? "İade" : receipt.entryType === "count" ? "Sayım" : receipt.entryType === "transfer" ? "Transfer Giriş" : "Giriş"} — ${receipt.receiptNo}`,
+        referenceNo: receipt.receiptNo,
+        platform: "manual",
+      });
+      // If transfer: also decrease from target (source) warehouse
+      if (receipt.entryType === "transfer" && receipt.targetWarehouseId) {
+        await updateWarehouseStock(productId, receipt.targetWarehouseId, -qty);
+        await db.insert(stockMovementsTable).values({
+          productId,
+          warehouseId: receipt.targetWarehouseId,
+          movementType: "out",
+          quantity: qty,
+          unitPrice,
+          description: `Transfer Çıkış — ${receipt.receiptNo}`,
+          referenceNo: receipt.receiptNo,
+          platform: "manual",
+        });
+      }
+    } else if (receipt.receiptType === "out") {
+      // Outbound: decrease stock from the receipt's warehouse
+      await updateWarehouseStock(productId, receipt.warehouseId, -qty);
+      await db.insert(stockMovementsTable).values({
+        productId,
+        warehouseId: receipt.warehouseId,
+        movementType: "out",
+        quantity: qty,
+        unitPrice,
+        description: `${receipt.entryType === "sale" ? "Satış" : receipt.entryType === "return" ? "İade" : receipt.entryType === "transfer" ? "Transfer Çıkış" : "Çıkış"} — ${receipt.receiptNo}`,
+        referenceNo: receipt.receiptNo,
+        platform: "manual",
+      });
+    }
+  }
+}
 
 // Generate receipt number: GRS-2506-0001 for in, CKS-2506-0001 for out, TRF-2506-0001 for transfer
 async function generateReceiptNo(type: string): Promise<string> {
@@ -178,6 +245,10 @@ router.put("/:id", async (req, res) => {
     const id = parseInt(req.params.id);
     const { warehouseId, targetWarehouseId, supplierId, receiptDate, entryType, status, notes, items } = req.body;
 
+    // Fetch the existing receipt to detect status transition
+    const [existing] = await db.select().from(warehouseReceiptsTable).where(eq(warehouseReceiptsTable.id, id)).limit(1);
+    if (!existing) return res.status(404).json({ error: "Fiş bulunamadı" });
+
     const [receipt] = await db
       .update(warehouseReceiptsTable)
       .set({
@@ -206,6 +277,13 @@ router.put("/:id", async (req, res) => {
           }))
         );
       }
+    }
+
+    // If transitioning draft → confirmed: apply stock changes
+    if (status === "confirmed" && existing.status !== "confirmed") {
+      const currentItems = await db.select().from(warehouseReceiptItemsTable)
+        .where(eq(warehouseReceiptItemsTable.receiptId, id));
+      await applyReceiptStock(receipt, currentItems);
     }
 
     res.json(receipt);

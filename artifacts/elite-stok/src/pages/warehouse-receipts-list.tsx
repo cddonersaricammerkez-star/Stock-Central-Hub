@@ -8,9 +8,9 @@ import {
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const STATUS_LABELS: Record<string, { label: string; cls: string }> = {
-  draft:     { label: "Taslak",     cls: "bg-yellow-500/15 text-yellow-400 border border-yellow-500/30" },
+  draft:     { label: "Taslak",     cls: "bg-blue-500/15 text-blue-400 border border-blue-500/30" },
   confirmed: { label: "Onaylandı", cls: "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" },
-  cancelled: { label: "İptal",     cls: "bg-red-500/15 text-red-400 border border-red-500/30" },
+  cancelled: { label: "İptal",     cls: "bg-zinc-500/20 text-zinc-400 border border-zinc-500/30" },
 };
 
 const ENTRY_TYPE_LABELS: Record<string, string> = {
@@ -107,17 +107,17 @@ export default function WarehouseReceiptsList({ receiptType }: Props) {
         {/* Status filter tabs */}
         <div className="flex items-center gap-1 bg-secondary/40 rounded-xl p-1 border border-border">
           {[
-            { value: "all",       label: "Tümü" },
-            { value: "draft",     label: "Taslak" },
-            { value: "confirmed", label: "Onaylandı" },
-            { value: "cancelled", label: "İptal" },
+            { value: "all",       label: "Tümü",       activeCls: "bg-orange-500 text-white shadow" },
+            { value: "draft",     label: "Taslak",     activeCls: "bg-blue-600 text-white shadow" },
+            { value: "confirmed", label: "Onaylandı",  activeCls: "bg-emerald-600 text-white shadow" },
+            { value: "cancelled", label: "İptal",      activeCls: "bg-zinc-600 text-white shadow" },
           ].map(f => (
             <button
               key={f.value}
               onClick={() => setStatusFilter(f.value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 statusFilter === f.value
-                  ? "bg-primary text-primary-foreground shadow"
+                  ? f.activeCls
                   : "text-muted-foreground hover:text-white"
               }`}
             >
