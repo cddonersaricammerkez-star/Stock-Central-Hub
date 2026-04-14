@@ -411,7 +411,79 @@ router.get("/:id/warehouse-movements", async (req, res) => {
   }
 });
 
-// GET /api/products/:id/warehouse-stock — warehouses where this product has stock (for irsaliye item-level depot selection)
+// POST /api/products/import — CSV'den toplu ürün içe aktarma
+router.post("/import", async (req, res) => {
+  try {
+    const { rows } = req.body as {
+      rows: Array<{
+        sku: string;
+        name: string;
+        barcode?: string;
+        brand?: string;
+        model?: string;
+        color?: string;
+        description?: string;
+        unit?: string;
+        purchasePrice?: string | number;
+        salePrice?: string | number;
+        vatRate?: string | number;
+        criticalStockLevel?: string | number;
+      }>;
+    };
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: "Geçerli satır bulunamadı" });
+    }
+
+    const results = { created: 0, updated: 0, errors: [] as string[] };
+
+    for (const row of rows) {
+      if (!row.sku || !row.name) {
+        results.errors.push(`Eksik SKU veya ad: ${JSON.stringify(row)}`);
+        continue;
+      }
+      try {
+        const existing = await db
+          .select({ id: productsTable.id })
+          .from(productsTable)
+          .where(eq(productsTable.sku, String(row.sku).trim()))
+          .limit(1);
+
+        const payload = {
+          sku: String(row.sku).trim(),
+          name: String(row.name).trim(),
+          barcode: row.barcode ? String(row.barcode).trim() : null,
+          brand: row.brand ? String(row.brand).trim() : null,
+          model: row.model ? String(row.model).trim() : null,
+          color: row.color ? String(row.color).trim() : null,
+          description: row.description ? String(row.description).trim() : null,
+          unit: row.unit ? String(row.unit).trim() : "adet",
+          purchasePrice: row.purchasePrice != null && row.purchasePrice !== "" ? String(row.purchasePrice) : null,
+          salePrice: row.salePrice != null && row.salePrice !== "" ? String(row.salePrice) : null,
+          vatRate: row.vatRate != null && row.vatRate !== "" ? Number(row.vatRate) : 20,
+          criticalStockLevel: row.criticalStockLevel != null && row.criticalStockLevel !== "" ? Number(row.criticalStockLevel) : 5,
+          updatedAt: new Date(),
+        };
+
+        if (existing.length > 0) {
+          await db.update(productsTable).set(payload).where(eq(productsTable.id, existing[0].id));
+          results.updated++;
+        } else {
+          await db.insert(productsTable).values({ ...payload, isActive: true });
+          results.created++;
+        }
+      } catch (err: any) {
+        results.errors.push(`SKU ${row.sku}: ${err.message}`);
+      }
+    }
+
+    res.json(results);
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "İçe aktarma başarısız" });
+  }
+});
+
 router.get("/:id/warehouse-stock", async (req, res) => {
   try {
     const productId = parseInt(req.params.id);
