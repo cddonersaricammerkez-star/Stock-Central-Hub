@@ -14,6 +14,7 @@ import warehouseReceiptsRouter from "./warehouse-receipts";
 import storageRouter from "./storage";
 import productImagesRouter from "./product-images";
 import invoicesRouter from "./invoices";
+import stockCountsRouter from "./stock-counts";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use("/warehouse-receipts", warehouseReceiptsRouter);
 router.use(storageRouter);
 router.use("/products/:id/images", productImagesRouter);
 router.use("/invoices", invoicesRouter);
+router.use("/stock-counts", stockCountsRouter);
 
 export default router;

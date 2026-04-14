@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, productsTable, categoriesTable, suppliersTable, platformCodesTable, warehouseStockTable, warehousesTable, stockMovementsTable, priceHistoryTable, warehouseReceiptsTable, warehouseReceiptItemsTable } from "@workspace/db";
-import { eq, ilike, and, desc } from "drizzle-orm";
+import { eq, ilike, and, desc, sql, inArray } from "drizzle-orm";
 
 const router = Router();
 
@@ -408,6 +408,57 @@ router.get("/:id/warehouse-movements", async (req, res) => {
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Depo hareketleri alınamadı" });
+  }
+});
+
+// POST /api/products/bulk-price — toplu fiyat güncelleme
+router.post("/bulk-price", async (req, res) => {
+  try {
+    const { ids, field, type, value } = req.body as {
+      ids: number[];
+      field: "salePrice" | "purchasePrice" | "both";
+      type: "fixed" | "percent_increase" | "percent_decrease";
+      value: number;
+    };
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: "Ürün seçimi zorunludur" });
+    }
+    if (value == null || isNaN(value) || value < 0) {
+      return res.status(400).json({ error: "Geçersiz değer" });
+    }
+
+    const products = await db
+      .select({ id: productsTable.id, salePrice: productsTable.salePrice, purchasePrice: productsTable.purchasePrice })
+      .from(productsTable)
+      .where(inArray(productsTable.id, ids));
+
+    let updated = 0;
+    for (const p of products) {
+      const computeNew = (current: string | null): string => {
+        const cur = Number(current ?? 0);
+        if (type === "fixed") return String(value);
+        if (type === "percent_increase") return String(Math.round(cur * (1 + value / 100) * 100) / 100);
+        if (type === "percent_decrease") return String(Math.round(cur * (1 - value / 100) * 100) / 100);
+        return String(cur);
+      };
+
+      const newSale = field !== "purchasePrice" ? computeNew(p.salePrice) : undefined;
+      const newPurchase = field !== "salePrice" ? computeNew(p.purchasePrice) : undefined;
+
+      await db.update(productsTable).set({
+        ...(newSale !== undefined && { salePrice: newSale }),
+        ...(newPurchase !== undefined && { purchasePrice: newPurchase }),
+        updatedAt: new Date(),
+      }).where(eq(productsTable.id, p.id));
+
+      updated++;
+    }
+
+    res.json({ updated });
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Fiyat güncellenemedi" });
   }
 });
 

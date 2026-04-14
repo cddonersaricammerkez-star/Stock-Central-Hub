@@ -27,6 +27,9 @@ import { Categories, Suppliers } from "./pages/definitions";
 import WarehouseReceiptsList from "./pages/warehouse-receipts-list";
 import WarehouseReceiptForm from "./pages/warehouse-receipt-form";
 import WarehouseTransfers from "./pages/warehouse-transfers";
+import StockCount from "./pages/stock-count";
+import StockCountDetail from "./pages/stock-count-detail";
+import BulkPrice from "./pages/bulk-price";
 
 const queryClient = new QueryClient();
 
@@ -58,6 +61,11 @@ function Router() {
 
         <Route path="/inventory" component={Inventory} />
         <Route path="/critical-stock" component={CriticalStock} />
+        <Route path="/stock-count" component={StockCount} />
+        <Route path="/stock-count/:id">
+          {(params: { id: string }) => <StockCountDetail countId={Number(params.id)} />}
+        </Route>
+        <Route path="/bulk-price" component={BulkPrice} />
 
         {/* Depo Yönetimi */}
         <Route path="/warehouses" component={Warehouses} />

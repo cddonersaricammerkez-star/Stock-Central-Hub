@@ -22,6 +22,8 @@ import {
   Truck,
   FileText,
   List,
+  ClipboardList,
+  Tag,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +35,7 @@ export function Layout({ children }: LayoutProps) {
   const [location] = useLocation();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
-    stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/stock-entries') || location.startsWith('/inventory') || location.startsWith('/critical-stock'),
+    stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/stock-entries') || location.startsWith('/inventory') || location.startsWith('/critical-stock') || location.startsWith('/stock-count') || location.startsWith('/bulk-price'),
     depot: location.startsWith('/warehouse-receipts') || location.startsWith('/warehouse-transfers') || location.startsWith('/warehouses'),
     orders: location.startsWith('/orders') || location.startsWith('/faturalar'),
     definitions: location.startsWith('/categories') || location.startsWith('/suppliers'),
@@ -132,6 +134,8 @@ export function Layout({ children }: LayoutProps) {
             />
             <NavItem href="/inventory" icon={Boxes} label="Stok Envanteri" />
             <NavItem href="/critical-stock" icon={AlertOctagon} label="Kritik Stoklar" />
+            <NavItem href="/stock-count" icon={ClipboardList} label="Stok Sayımı" isActive={location.startsWith("/stock-count")} />
+            <NavItem href="/bulk-price" icon={Tag} label="Toplu Fiyat Güncelle" />
           </NavGroup>
 
           {/* Depo Yönetimi */}
