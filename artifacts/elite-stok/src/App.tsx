@@ -32,6 +32,7 @@ import StockCountDetail from "./pages/stock-count-detail";
 import BulkPrice from "./pages/bulk-price";
 import TrendyolOrders from "./pages/trendyol-orders";
 import HepsiburadaOrders from "./pages/hepsiburada-orders";
+import UserManagement from "./pages/user-management";
 
 const queryClient = new QueryClient();
 
@@ -106,6 +107,7 @@ function Router() {
         <Route path="/suppliers" component={Suppliers} />
         <Route path="/integrations/trendyol" component={TrendyolOrders} />
         <Route path="/integrations/hepsiburada" component={HepsiburadaOrders} />
+        <Route path="/users" component={UserManagement} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

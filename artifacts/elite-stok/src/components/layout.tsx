@@ -198,6 +198,8 @@ export function Layout({ children }: LayoutProps) {
             <NavItem href="/suppliers" icon={Users} label="Tedarikçiler" />
             <NavItem href="/warehouses" icon={Warehouse} label="Depolar" />
           </NavGroup>
+
+          <NavItem href="/users" icon={Users} label="Kullanıcı Yönetimi" isActive={location.startsWith("/users")} />
         </div>
 
         <div className="p-4 border-t border-border/50">

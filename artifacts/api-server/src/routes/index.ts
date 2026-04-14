@@ -17,6 +17,8 @@ import invoicesRouter from "./invoices";
 import stockCountsRouter from "./stock-counts";
 import trendyolRouter from "./trendyol";
 import hepsiburadaRouter from "./hepsiburada";
+import reportsRouter from "./reports";
+import usersRouter from "./users";
 
 const router: IRouter = Router();
 
@@ -38,5 +40,7 @@ router.use("/invoices", invoicesRouter);
 router.use("/stock-counts", stockCountsRouter);
 router.use("/trendyol", trendyolRouter);
 router.use("/hepsiburada", hepsiburadaRouter);
+router.use("/reports", reportsRouter);
+router.use("/users", usersRouter);
 
 export default router;
