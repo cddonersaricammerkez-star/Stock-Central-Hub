@@ -19,28 +19,34 @@ import trendyolRouter from "./trendyol";
 import hepsiburadaRouter from "./hepsiburada";
 import reportsRouter from "./reports";
 import usersRouter from "./users";
+import authRouter from "./auth";
+import { requireAuth, requireRole } from "../middleware/auth";
 
 const router: IRouter = Router();
 
+// ─── Public ──────────────────────────────────────────────────────────────────
 router.use(healthRouter);
-router.use("/products", productsRouter);
-router.use("/products/:id/price-history", priceHistoryRouter);
-router.use("/stock-movements", stockMovementsRouter);
-router.use(inventoryRouter);
-router.use("/warehouses", warehousesRouter);
-router.use("/orders", ordersRouter);
-router.use("/categories", categoriesRouter);
-router.use("/suppliers", suppliersRouter);
-router.use("/dashboard", dashboardRouter);
-router.use("/exchange-rates", exchangeRatesRouter);
-router.use("/warehouse-receipts", warehouseReceiptsRouter);
-router.use(storageRouter);
-router.use("/products/:id/images", productImagesRouter);
-router.use("/invoices", invoicesRouter);
-router.use("/stock-counts", stockCountsRouter);
-router.use("/trendyol", trendyolRouter);
-router.use("/hepsiburada", hepsiburadaRouter);
-router.use("/reports", reportsRouter);
-router.use("/users", usersRouter);
+router.use("/auth", authRouter);
+router.use(storageRouter); // file serving is public
+
+// ─── Protected ───────────────────────────────────────────────────────────────
+router.use("/products", requireAuth, productsRouter);
+router.use("/products/:id/price-history", requireAuth, priceHistoryRouter);
+router.use("/products/:id/images", requireAuth, productImagesRouter);
+router.use("/stock-movements", requireAuth, stockMovementsRouter);
+router.use(requireAuth, inventoryRouter);
+router.use("/warehouses", requireAuth, warehousesRouter);
+router.use("/orders", requireAuth, ordersRouter);
+router.use("/categories", requireAuth, categoriesRouter);
+router.use("/suppliers", requireAuth, suppliersRouter);
+router.use("/dashboard", requireAuth, dashboardRouter);
+router.use("/exchange-rates", requireAuth, exchangeRatesRouter);
+router.use("/warehouse-receipts", requireAuth, warehouseReceiptsRouter);
+router.use("/invoices", requireAuth, invoicesRouter);
+router.use("/stock-counts", requireAuth, stockCountsRouter);
+router.use("/trendyol", requireAuth, requireRole("admin", "manager"), trendyolRouter);
+router.use("/hepsiburada", requireAuth, requireRole("admin", "manager"), hepsiburadaRouter);
+router.use("/reports", requireAuth, requireRole("admin", "manager", "viewer"), reportsRouter);
+router.use("/users", requireAuth, requireRole("admin"), usersRouter);
 
 export default router;

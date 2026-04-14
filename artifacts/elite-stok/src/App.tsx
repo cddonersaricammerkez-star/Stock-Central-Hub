@@ -4,6 +4,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { Layout } from "./components/layout";
+import { AuthProvider, useAuth } from "./contexts/auth-context";
+import LoginPage from "./pages/login";
 
 // Pages
 import Dashboard from "./pages/dashboard";
@@ -33,10 +35,25 @@ import BulkPrice from "./pages/bulk-price";
 import TrendyolOrders from "./pages/trendyol-orders";
 import HepsiburadaOrders from "./pages/hepsiburada-orders";
 import UserManagement from "./pages/user-management";
+import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient();
 
-function Router() {
+function AppRouter() {
+  const { user, loading, setup } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary opacity-60" />
+      </div>
+    );
+  }
+
+  if (!user || setup) {
+    return <LoginPage />;
+  }
+
   return (
     <Layout>
       <Switch>
@@ -118,9 +135,11 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
+        <AuthProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <AppRouter />
+          </WouterRouter>
+        </AuthProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

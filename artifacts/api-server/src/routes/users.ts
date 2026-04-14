@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db, usersTable } from "@workspace/db";
 import { eq, ilike, or, desc, count } from "drizzle-orm";
+import { hashPassword } from "../middleware/auth";
 
 const router = Router();
 
@@ -67,11 +68,36 @@ router.post("/", async (req, res) => {
     const [existing] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.email, body.email));
     if (existing) return res.status(409).json({ error: "Bu e-posta adresi zaten kullanımda" });
 
-    const [user] = await db.insert(usersTable).values(body).returning();
+    const insertData: any = { ...body };
+    if (req.body.password && typeof req.body.password === "string" && req.body.password.length >= 6) {
+      insertData.passwordHash = hashPassword(req.body.password);
+    }
+
+    const [user] = await db.insert(usersTable).values(insertData).returning();
     res.status(201).json(user);
   } catch (err: any) {
     req.log.error(err);
     res.status(500).json({ error: "Kullanıcı oluşturulamadı" });
+  }
+});
+
+// SET PASSWORD (admin only)
+router.post("/:id/set-password", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const { password } = req.body || {};
+    if (!password || password.length < 6) return res.status(400).json({ error: "Şifre en az 6 karakter olmalıdır" });
+
+    const [user] = await db.update(usersTable)
+      .set({ passwordHash: hashPassword(password), updatedAt: new Date() })
+      .where(eq(usersTable.id, id))
+      .returning({ id: usersTable.id, name: usersTable.name });
+
+    if (!user) return res.status(404).json({ error: "Kullanıcı bulunamadı" });
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Şifre güncellenemedi" });
   }
 });
 
