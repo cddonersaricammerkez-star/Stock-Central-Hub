@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { syncTrendyolOrders } from "./routes/trendyol";
+import { syncHepsiburadaOrders } from "./routes/hepsiburada";
 
 const rawPort = process.env["PORT"];
 
@@ -24,20 +25,37 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 
-  // Start background Trendyol sync — runs every 30 minutes
   const SYNC_INTERVAL_MS = 30 * 60 * 1000;
-  const runSync = async () => {
+
+  const runTrendyolSync = async () => {
     try {
       const result = await syncTrendyolOrders(6);
       if (result.synced > 0 || result.skipped > 0) {
         logger.info({ ...result }, "Trendyol arka plan senkronizasyonu tamamlandı");
       }
     } catch (err) {
-      logger.warn({ err }, "Trendyol arka plan senkronizasyonu başarısız (config eksik olabilir)");
+      logger.warn({ err }, "Trendyol arka plan senkronizasyonu başarısız");
     }
   };
 
-  // Initial sync after 10 seconds (after server is ready)
-  setTimeout(runSync, 10_000);
-  setInterval(runSync, SYNC_INTERVAL_MS);
+  const runHepsiburadaSync = async () => {
+    try {
+      const result = await syncHepsiburadaOrders(6);
+      if (result.synced > 0 || result.skipped > 0) {
+        logger.info({ ...result }, "Hepsiburada arka plan senkronizasyonu tamamlandı");
+      }
+    } catch (err) {
+      logger.warn({ err }, "Hepsiburada arka plan senkronizasyonu başarısız");
+    }
+  };
+
+  // Initial syncs after 10 seconds
+  setTimeout(() => {
+    runTrendyolSync();
+    runHepsiburadaSync();
+  }, 10_000);
+
+  // Periodic syncs
+  setInterval(runTrendyolSync, SYNC_INTERVAL_MS);
+  setInterval(runHepsiburadaSync, SYNC_INTERVAL_MS);
 });

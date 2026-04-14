@@ -13,3 +13,4 @@ export * from "./invoices";
 export * from "./stock-counts";
 export * from "./integration-settings";
 export * from "./trendyol-orders";
+export * from "./hepsiburada-orders";

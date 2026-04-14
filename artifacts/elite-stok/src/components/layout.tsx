@@ -180,6 +180,16 @@ export function Layout({ children }: LayoutProps) {
               label="Trendyol"
               isActive={location === "/integrations/trendyol"}
             />
+            <NavItem
+              href="/integrations/hepsiburada"
+              icon={() => (
+                <span className="w-5 h-5 flex items-center justify-center">
+                  <span className="text-[10px] font-black" style={{ color: "#FF6000" }}>HB</span>
+                </span>
+              )}
+              label="Hepsiburada"
+              isActive={location === "/integrations/hepsiburada"}
+            />
           </NavGroup>
 
           {/* Tanımlar */}
