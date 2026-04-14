@@ -11,3 +11,5 @@ export * from "./warehouse-receipts";
 export * from "./product-images";
 export * from "./invoices";
 export * from "./stock-counts";
+export * from "./integration-settings";
+export * from "./trendyol-orders";

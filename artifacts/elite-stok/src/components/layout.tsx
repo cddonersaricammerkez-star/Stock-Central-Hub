@@ -24,6 +24,7 @@ import {
   List,
   ClipboardList,
   Tag,
+  Plug,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,7 @@ export function Layout({ children }: LayoutProps) {
     depot: location.startsWith('/warehouse-receipts') || location.startsWith('/warehouse-transfers') || location.startsWith('/warehouses'),
     orders: location.startsWith('/orders') || location.startsWith('/faturalar'),
     definitions: location.startsWith('/categories') || location.startsWith('/suppliers'),
+    integrations: location.startsWith('/integrations'),
   });
 
   const toggleMenu = (key: string) => {
@@ -165,6 +167,20 @@ export function Layout({ children }: LayoutProps) {
             <NavItem href="/orders/invoices" icon={FileText} label="Faturalar" isActive={location.startsWith("/orders/invoices") || location.startsWith("/faturalar")} />
           </NavGroup>
           <NavItem href="/reports" icon={BarChart3} label="Raporlar" />
+
+          {/* Entegrasyonlar */}
+          <NavGroup id="integrations" icon={Plug} label="Entegrasyonlar">
+            <NavItem
+              href="/integrations/trendyol"
+              icon={() => (
+                <span className="w-5 h-5 flex items-center justify-center">
+                  <span className="text-[10px] font-black" style={{ color: "#F27A1A" }}>TY</span>
+                </span>
+              )}
+              label="Trendyol"
+              isActive={location === "/integrations/trendyol"}
+            />
+          </NavGroup>
 
           {/* Tanımlar */}
           <NavGroup id="definitions" icon={Settings} label="Tanımlar">

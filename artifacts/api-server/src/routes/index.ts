@@ -15,6 +15,7 @@ import storageRouter from "./storage";
 import productImagesRouter from "./product-images";
 import invoicesRouter from "./invoices";
 import stockCountsRouter from "./stock-counts";
+import trendyolRouter from "./trendyol";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(storageRouter);
 router.use("/products/:id/images", productImagesRouter);
 router.use("/invoices", invoicesRouter);
 router.use("/stock-counts", stockCountsRouter);
+router.use("/trendyol", trendyolRouter);
 
 export default router;
