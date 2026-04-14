@@ -9,6 +9,7 @@ export const platformCodesTable = pgTable("platform_codes", {
   platformProductCode: text("platform_product_code").notNull(),
   platformProductName: text("platform_product_name"),
   commissionRate: numeric("commission_rate", { precision: 5, scale: 2 }),
+  salePrice: numeric("sale_price", { precision: 12, scale: 2 }),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

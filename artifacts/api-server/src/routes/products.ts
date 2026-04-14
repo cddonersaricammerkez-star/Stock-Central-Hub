@@ -411,51 +411,103 @@ router.get("/:id/warehouse-movements", async (req, res) => {
   }
 });
 
-// POST /api/products/bulk-price — toplu fiyat güncelleme
+// POST /api/products/bulk-price — toplu fiyat güncelleme (kategori + pazaryeri + fiyat geçmişi)
 router.post("/bulk-price", async (req, res) => {
   try {
-    const { ids, field, type, value } = req.body as {
-      ids: number[];
+    const {
+      ids,
+      categoryId,
+      field,
+      type,
+      value,
+      updatePlatforms,
+      platforms,
+      note,
+    } = req.body as {
+      ids?: number[];
+      categoryId?: number;
       field: "salePrice" | "purchasePrice" | "both";
       type: "fixed" | "percent_increase" | "percent_decrease";
       value: number;
+      updatePlatforms?: boolean;
+      platforms?: string[];
+      note?: string;
     };
 
-    if (!Array.isArray(ids) || ids.length === 0) {
-      return res.status(400).json({ error: "Ürün seçimi zorunludur" });
-    }
     if (value == null || isNaN(value) || value < 0) {
       return res.status(400).json({ error: "Geçersiz değer" });
     }
 
-    const products = await db
-      .select({ id: productsTable.id, salePrice: productsTable.salePrice, purchasePrice: productsTable.purchasePrice })
-      .from(productsTable)
-      .where(inArray(productsTable.id, ids));
+    // Determine which products to update: by category OR by explicit IDs
+    let targetProducts: { id: number; salePrice: string | null; purchasePrice: string | null }[] = [];
+    if (categoryId) {
+      targetProducts = await db
+        .select({ id: productsTable.id, salePrice: productsTable.salePrice, purchasePrice: productsTable.purchasePrice })
+        .from(productsTable)
+        .where(eq(productsTable.categoryId, categoryId));
+    } else if (Array.isArray(ids) && ids.length > 0) {
+      targetProducts = await db
+        .select({ id: productsTable.id, salePrice: productsTable.salePrice, purchasePrice: productsTable.purchasePrice })
+        .from(productsTable)
+        .where(inArray(productsTable.id, ids));
+    } else {
+      return res.status(400).json({ error: "Kategori veya ürün seçimi zorunludur" });
+    }
+
+    if (targetProducts.length === 0) {
+      return res.status(400).json({ error: "Güncellenecek ürün bulunamadı" });
+    }
+
+    const computeNew = (current: string | null): string => {
+      const cur = Number(current ?? 0);
+      if (type === "fixed") return String(Math.round(value * 100) / 100);
+      if (type === "percent_increase") return String(Math.round(cur * (1 + value / 100) * 100) / 100);
+      if (type === "percent_decrease") return String(Math.round(cur * (1 - value / 100) * 100) / 100);
+      return String(cur);
+    };
 
     let updated = 0;
-    for (const p of products) {
-      const computeNew = (current: string | null): string => {
-        const cur = Number(current ?? 0);
-        if (type === "fixed") return String(value);
-        if (type === "percent_increase") return String(Math.round(cur * (1 + value / 100) * 100) / 100);
-        if (type === "percent_decrease") return String(Math.round(cur * (1 - value / 100) * 100) / 100);
-        return String(cur);
-      };
+    let platformsUpdated = 0;
+    const historyEntries: any[] = [];
 
-      const newSale = field !== "purchasePrice" ? computeNew(p.salePrice) : undefined;
-      const newPurchase = field !== "salePrice" ? computeNew(p.purchasePrice) : undefined;
+    for (const p of targetProducts) {
+      const newSale = field !== "purchasePrice" ? computeNew(p.salePrice) : null;
+      const newPurchase = field !== "salePrice" ? computeNew(p.purchasePrice) : null;
 
       await db.update(productsTable).set({
-        ...(newSale !== undefined && { salePrice: newSale }),
-        ...(newPurchase !== undefined && { purchasePrice: newPurchase }),
+        ...(newSale !== null && { salePrice: newSale }),
+        ...(newPurchase !== null && { purchasePrice: newPurchase }),
         updatedAt: new Date(),
       }).where(eq(productsTable.id, p.id));
+
+      // Record price history for main price
+      if (newSale !== null) {
+        historyEntries.push({ productId: p.id, priceType: "main", price: newSale, note: note || "Toplu fiyat güncelleme" });
+      }
+
+      // Update platform prices
+      if (updatePlatforms && Array.isArray(platforms) && platforms.length > 0 && newSale !== null) {
+        const platCodes = await db
+          .select({ id: platformCodesTable.id, platform: platformCodesTable.platform })
+          .from(platformCodesTable)
+          .where(and(eq(platformCodesTable.productId, p.id), eq(platformCodesTable.isActive, true)));
+
+        for (const pc of platCodes) {
+          if (!platforms.includes(pc.platform)) continue;
+          await db.update(platformCodesTable).set({ salePrice: newSale, updatedAt: new Date() }).where(eq(platformCodesTable.id, pc.id));
+          historyEntries.push({ productId: p.id, priceType: pc.platform, price: newSale, note: note || "Toplu fiyat güncelleme" });
+          platformsUpdated++;
+        }
+      }
 
       updated++;
     }
 
-    res.json({ updated });
+    if (historyEntries.length > 0) {
+      await db.insert(priceHistoryTable).values(historyEntries);
+    }
+
+    res.json({ updated, platformsUpdated, historyRecorded: historyEntries.length });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Fiyat güncellenemedi" });
