@@ -21,6 +21,7 @@ import OrdersShipments from "./pages/orders-shipments";
 import OrdersFatura from "./pages/orders-fatura";
 import OrderForm from "./pages/order-form";
 import IrsaliyeForm from "./pages/irsaliye-form";
+import FaturaForm from "./pages/fatura-form";
 import Reports from "./pages/reports";
 import { Categories, Suppliers } from "./pages/definitions";
 import WarehouseReceiptsList from "./pages/warehouse-receipts-list";
@@ -82,6 +83,10 @@ function Router() {
         </Route>
         <Route path="/orders/shipments" component={OrdersShipments} />
         <Route path="/orders/invoices" component={OrdersFatura} />
+        <Route path="/faturalar/new" component={() => <FaturaForm />} />
+        <Route path="/faturalar/:id/edit">
+          {(params: { id: string }) => <FaturaForm faturaId={Number(params.id)} />}
+        </Route>
         <Route path="/orders/:id/edit">
           {(params: { id: string }) => <OrderForm orderId={Number(params.id)} />}
         </Route>

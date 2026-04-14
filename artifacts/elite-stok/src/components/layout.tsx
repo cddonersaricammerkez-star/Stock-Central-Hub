@@ -35,7 +35,7 @@ export function Layout({ children }: LayoutProps) {
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
     stock: location.startsWith('/products') || location.startsWith('/stock-movements') || location.startsWith('/stock-entries') || location.startsWith('/inventory') || location.startsWith('/critical-stock'),
     depot: location.startsWith('/warehouse-receipts') || location.startsWith('/warehouse-transfers') || location.startsWith('/warehouses'),
-    orders: location.startsWith('/orders'),
+    orders: location.startsWith('/orders') || location.startsWith('/faturalar'),
     definitions: location.startsWith('/categories') || location.startsWith('/suppliers'),
   });
 
@@ -158,7 +158,7 @@ export function Layout({ children }: LayoutProps) {
             <NavItem href="/orders/online" icon={Globe} label="Online Siparişler" isActive={location === "/orders/online"} />
             <NavItem href="/orders/confirmed" icon={CheckCircle2} label="Onaylanan Siparişler" isActive={location === "/orders/confirmed"} />
             <NavItem href="/orders/shipments" icon={Truck} label="İrsaliyeler" isActive={location === "/orders/shipments"} />
-            <NavItem href="/orders/invoices" icon={FileText} label="Fatura ve Sevkiyatlar" isActive={location === "/orders/invoices"} />
+            <NavItem href="/orders/invoices" icon={FileText} label="Faturalar" isActive={location.startsWith("/orders/invoices") || location.startsWith("/faturalar")} />
           </NavGroup>
           <NavItem href="/reports" icon={BarChart3} label="Raporlar" />
 

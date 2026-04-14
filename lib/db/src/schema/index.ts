@@ -9,3 +9,4 @@ export * from "./orders";
 export * from "./price-history";
 export * from "./warehouse-receipts";
 export * from "./product-images";
+export * from "./invoices";

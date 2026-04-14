@@ -47,7 +47,7 @@ artifacts-monorepo/
    - Stok Envanteri — Current inventory per warehouse
    - Kritik Stok Listesi — Products below critical level
 3. **Depo Yönetimi** — Warehouse CRUD (name, code, city, capacity)
-4. **Sipariş Yönetimi** — Orders from Trendyol/Hepsiburada/Amazon/TSoft/Manual, status management
+4. **Sipariş Yönetimi** — Orders from Trendyol/Hepsiburada/Amazon/TSoft/Manual, status management; İrsaliyeler (shipment receipts); Faturalar (invoices)
 5. **Raporlar** — Analytics reports
 6. **Tanımlar** (Definitions) — collapsible submenu:
    - Kategoriler — Product categories
