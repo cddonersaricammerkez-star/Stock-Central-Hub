@@ -34,6 +34,8 @@ import StockCountDetail from "./pages/stock-count-detail";
 import BulkPrice from "./pages/bulk-price";
 import TrendyolOrders from "./pages/trendyol-orders";
 import HepsiburadaOrders from "./pages/hepsiburada-orders";
+import AmazonOrders from "./pages/amazon-orders";
+import IkasOrders from "./pages/ikas-orders";
 import UserManagement from "./pages/user-management";
 import { Loader2 } from "lucide-react";
 
@@ -124,6 +126,8 @@ function AppRouter() {
         <Route path="/suppliers" component={Suppliers} />
         <Route path="/integrations/trendyol" component={TrendyolOrders} />
         <Route path="/integrations/hepsiburada" component={HepsiburadaOrders} />
+        <Route path="/integrations/amazon" component={AmazonOrders} />
+        <Route path="/integrations/ikas" component={IkasOrders} />
         <Route path="/users" component={UserManagement} />
         <Route component={NotFound} />
       </Switch>

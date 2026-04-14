@@ -199,6 +199,26 @@ export function Layout({ children }: LayoutProps) {
                 label="Hepsiburada"
                 isActive={location === "/integrations/hepsiburada"}
               />
+              <NavItem
+                href="/integrations/amazon"
+                icon={() => (
+                  <span className="w-5 h-5 flex items-center justify-center">
+                    <span className="text-[10px] font-black" style={{ color: "#FF9900" }}>AMZ</span>
+                  </span>
+                )}
+                label="Amazon"
+                isActive={location === "/integrations/amazon"}
+              />
+              <NavItem
+                href="/integrations/ikas"
+                icon={() => (
+                  <span className="w-5 h-5 flex items-center justify-center">
+                    <span className="text-[10px] font-black" style={{ color: "#6C47FF" }}>İKS</span>
+                  </span>
+                )}
+                label="İkas"
+                isActive={location === "/integrations/ikas"}
+              />
             </NavGroup>
           )}
 

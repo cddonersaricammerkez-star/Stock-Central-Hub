@@ -17,6 +17,8 @@ import invoicesRouter from "./invoices";
 import stockCountsRouter from "./stock-counts";
 import trendyolRouter from "./trendyol";
 import hepsiburadaRouter from "./hepsiburada";
+import amazonRouter from "./amazon";
+import ikasRouter from "./ikas";
 import reportsRouter from "./reports";
 import usersRouter from "./users";
 import authRouter from "./auth";
@@ -46,6 +48,8 @@ router.use("/invoices", requireAuth, invoicesRouter);
 router.use("/stock-counts", requireAuth, stockCountsRouter);
 router.use("/trendyol", requireAuth, requireRole("admin", "manager"), trendyolRouter);
 router.use("/hepsiburada", requireAuth, requireRole("admin", "manager"), hepsiburadaRouter);
+router.use("/amazon", requireAuth, requireRole("admin", "manager"), amazonRouter);
+router.use("/ikas", requireAuth, requireRole("admin", "manager"), ikasRouter);
 router.use("/reports", requireAuth, requireRole("admin", "manager", "viewer"), reportsRouter);
 router.use("/users", requireAuth, requireRole("admin"), usersRouter);
 

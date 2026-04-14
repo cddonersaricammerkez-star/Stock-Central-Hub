@@ -2,6 +2,8 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { syncTrendyolOrders } from "./routes/trendyol";
 import { syncHepsiburadaOrders } from "./routes/hepsiburada";
+import { syncAmazonOrders } from "./routes/amazon";
+import { syncIkasOrders } from "./routes/ikas";
 
 const rawPort = process.env["PORT"];
 
@@ -49,13 +51,39 @@ app.listen(port, (err) => {
     }
   };
 
+  const runAmazonSync = async () => {
+    try {
+      const result = await syncAmazonOrders(6);
+      if (result.synced > 0 || result.skipped > 0) {
+        logger.info({ ...result }, "Amazon arka plan senkronizasyonu tamamlandı");
+      }
+    } catch (err) {
+      logger.warn({ err }, "Amazon arka plan senkronizasyonu başarısız");
+    }
+  };
+
+  const runIkasSync = async () => {
+    try {
+      const result = await syncIkasOrders(3);
+      if (result.synced > 0 || result.skipped > 0) {
+        logger.info({ ...result }, "İkas arka plan senkronizasyonu tamamlandı");
+      }
+    } catch (err) {
+      logger.warn({ err }, "İkas arka plan senkronizasyonu başarısız");
+    }
+  };
+
   // Initial syncs after 10 seconds
   setTimeout(() => {
     runTrendyolSync();
     runHepsiburadaSync();
+    runAmazonSync();
+    runIkasSync();
   }, 10_000);
 
   // Periodic syncs
   setInterval(runTrendyolSync, SYNC_INTERVAL_MS);
   setInterval(runHepsiburadaSync, SYNC_INTERVAL_MS);
+  setInterval(runAmazonSync, SYNC_INTERVAL_MS);
+  setInterval(runIkasSync, SYNC_INTERVAL_MS);
 });

@@ -14,4 +14,6 @@ export * from "./stock-counts";
 export * from "./integration-settings";
 export * from "./trendyol-orders";
 export * from "./hepsiburada-orders";
+export * from "./amazon-orders";
+export * from "./ikas-orders";
 export * from "./users";
