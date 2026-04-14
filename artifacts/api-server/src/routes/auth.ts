@@ -5,6 +5,7 @@ import {
   hashPassword,
   verifyPassword,
   createSession,
+  getSession,
   deleteSession,
   requireAuth,
 } from "../middleware/auth";
@@ -28,14 +29,16 @@ router.get("/me", async (req, res) => {
     return res.status(401).json({ error: "Oturum yok", setup: total === 0 });
   }
 
-  const { getSession } = await import("../middleware/auth");
-  const session = getSession(token);
-  if (!session) {
-    const [{ total }] = await db.select({ total: count() }).from(usersTable);
-    return res.status(401).json({ error: "Oturum sona erdi", setup: total === 0 });
+  try {
+    const session = await getSession(token);
+    if (!session) {
+      const [{ total }] = await db.select({ total: count() }).from(usersTable);
+      return res.status(401).json({ error: "Oturum sona erdi", setup: total === 0 });
+    }
+    res.json({ id: session.userId, name: session.name, email: session.email, role: session.role });
+  } catch {
+    return res.status(500).json({ error: "Oturum doğrulanamadı" });
   }
-
-  res.json({ id: session.userId, name: session.name, email: session.email, role: session.role });
 });
 
 // POST /api/auth/login
@@ -51,18 +54,17 @@ router.post("/login", async (req, res) => {
   const ok = verifyPassword(password, user.passwordHash);
   if (!ok) return res.status(401).json({ error: "E-posta veya şifre hatalı" });
 
-  // Update lastLoginAt
   await db.update(usersTable).set({ lastLoginAt: new Date(), updatedAt: new Date() }).where(eq(usersTable.id, user.id));
 
-  const token = createSession({ userId: user.id, name: user.name, email: user.email, role: user.role });
+  const token = await createSession({ userId: user.id, name: user.name, email: user.email, role: user.role });
   res.cookie(COOKIE_NAME, token, COOKIE_OPTS);
   res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
 });
 
 // POST /api/auth/logout
-router.post("/logout", (req, res) => {
+router.post("/logout", async (req, res) => {
   const token = req.cookies?.[COOKIE_NAME];
-  if (token) deleteSession(token);
+  if (token) await deleteSession(token);
   res.clearCookie(COOKIE_NAME, { path: "/" });
   res.json({ success: true });
 });
@@ -88,7 +90,7 @@ router.post("/setup", async (req, res) => {
     department: "Yönetim",
   }).returning();
 
-  const token = createSession({ userId: user.id, name: user.name, email: user.email, role: user.role });
+  const token = await createSession({ userId: user.id, name: user.name, email: user.email, role: user.role });
   res.cookie(COOKIE_NAME, token, COOKIE_OPTS);
   res.status(201).json({ id: user.id, name: user.name, email: user.email, role: user.role });
 });
