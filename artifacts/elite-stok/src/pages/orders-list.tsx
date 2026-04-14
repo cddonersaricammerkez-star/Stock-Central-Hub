@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import {
   Search, X, ShoppingBag, ChevronRight, ShoppingCart,
   MapPin, Package, TrendingUp, Clock, CheckCircle2, Truck, XCircle, Loader2,
-  Plus, Pencil
+  Plus, Pencil, PackageCheck, CalendarCheck, AlertCircle
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -69,31 +69,67 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
+const CARGO_COMPANIES = ["Yurtiçi Kargo", "Aras Kargo", "MNG Kargo", "PTT Kargo", "Sürat Kargo", "UPS", "DHL", "Sendeo", "Diğer"];
+
 // ─── Order Detail Modal ──────────────────────────────────────────────────────
-function OrderDetailModal({ order, onClose, onStatusChange }: {
+function OrderDetailModal({ order: initialOrder, onClose, onStatusChange }: {
   order: any;
   onClose: () => void;
   onStatusChange: (id: number, status: string) => void;
 }) {
   const qc = useQueryClient();
   const [, navigate] = useLocation();
+  const [order, setOrder] = useState(initialOrder);
   const [saving, setSaving] = useState(false);
+
+  // Cargo form state (for "Kargoya Ver" flow)
+  const [cargoForm, setCargoForm] = useState({ company: "", trackingNo: "" });
+  const [showCargoForm, setShowCargoForm] = useState(false);
+  const [cargoSaving, setCargoSaving] = useState(false);
+  const [deliverSaving, setDeliverSaving] = useState(false);
+
+  const doUpdate = async (payload: any) => {
+    const res = await fetch(`${BASE}/api/orders/${order.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const updated = await res.json();
+    setOrder(updated);
+    qc.invalidateQueries({ queryKey: ["orders"] });
+    onStatusChange(order.id, updated.status);
+    return updated;
+  };
 
   const doStatusChange = async (newStatus: string) => {
     if (saving) return;
     setSaving(true);
+    try { await doUpdate({ status: newStatus }); } finally { setSaving(false); }
+  };
+
+  const doKargoyaVer = async () => {
+    if (!cargoForm.company) return;
+    setCargoSaving(true);
     try {
-      await fetch(`${BASE}/api/orders/${order.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
+      await doUpdate({
+        status: "shipped",
+        cargoCompany: cargoForm.company,
+        cargoTrackingNo: cargoForm.trackingNo || null,
       });
-      qc.invalidateQueries({ queryKey: ["orders"] });
-      onStatusChange(order.id, newStatus);
+      setShowCargoForm(false);
     } finally {
-      setSaving(false);
+      setCargoSaving(false);
     }
   };
+
+  const doTeslimEdildi = async () => {
+    if (deliverSaving) return;
+    setDeliverSaving(true);
+    try { await doUpdate({ status: "delivered" }); } finally { setDeliverSaving(false); }
+  };
+
+  const fmtDate = (d: any) => d ? new Date(d).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" }) : null;
 
   return (
     <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
@@ -188,6 +224,129 @@ function OrderDetailModal({ order, onClose, onStatusChange }: {
               <p className="text-sm text-muted-foreground">{order.notes}</p>
             </div>
           )}
+
+          {/* ─── Sevkiyat Takibi ─────────────────────────────────────────── */}
+          <div className="p-6 border-b border-border">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+              <Truck className="w-3.5 h-3.5" />
+              Sevkiyat Takibi
+            </h3>
+
+            {/* Status: processing → Kargoya Ver */}
+            {order.status === "processing" && !showCargoForm && (
+              <button
+                onClick={() => setShowCargoForm(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-purple-500/10 border border-purple-500/40 text-purple-400 rounded-xl text-sm font-semibold hover:bg-purple-500/20 transition-colors"
+              >
+                <Truck className="w-4 h-4" />
+                Kargoya Ver
+              </button>
+            )}
+
+            {/* Cargo Form */}
+            {order.status === "processing" && showCargoForm && (
+              <div className="flex flex-col gap-3 p-4 bg-secondary/40 border border-border rounded-xl">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-muted-foreground mb-1.5 font-medium">Kargo Firması *</label>
+                    <select
+                      value={cargoForm.company}
+                      onChange={e => setCargoForm(f => ({ ...f, company: e.target.value }))}
+                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 ring-primary/50"
+                    >
+                      <option value="">Seçin...</option>
+                      {CARGO_COMPANIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-muted-foreground mb-1.5 font-medium">Takip Numarası</label>
+                    <input
+                      type="text"
+                      placeholder="ör. 1234567890"
+                      value={cargoForm.trackingNo}
+                      onChange={e => setCargoForm(f => ({ ...f, trackingNo: e.target.value }))}
+                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-white placeholder:text-muted-foreground focus:outline-none focus:ring-2 ring-primary/50"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={doKargoyaVer}
+                    disabled={cargoSaving || !cargoForm.company}
+                    className="flex items-center gap-2 px-4 py-2 bg-purple-500 hover:bg-purple-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
+                  >
+                    {cargoSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Truck className="w-4 h-4" />}
+                    Kargoya Ver
+                  </button>
+                  <button
+                    onClick={() => setShowCargoForm(false)}
+                    className="px-4 py-2 border border-border rounded-lg text-sm text-muted-foreground hover:bg-secondary/60 transition-colors"
+                  >
+                    İptal
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Shipped info + Teslim Edildi button */}
+            {(order.status === "shipped" || order.status === "delivered") && (
+              <div className="flex flex-col gap-3">
+                {/* Kargo bilgileri */}
+                <div className="grid grid-cols-2 gap-3">
+                  {order.cargoCompany && (
+                    <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl">
+                      <p className="text-xs text-muted-foreground mb-0.5">Kargo Firması</p>
+                      <p className="text-sm font-bold text-purple-300">{order.cargoCompany}</p>
+                    </div>
+                  )}
+                  {order.cargoTrackingNo && (
+                    <div className="p-3 bg-secondary/50 border border-border rounded-xl">
+                      <p className="text-xs text-muted-foreground mb-0.5">Takip Numarası</p>
+                      <p className="text-sm font-mono font-bold text-white">{order.cargoTrackingNo}</p>
+                    </div>
+                  )}
+                  {order.shippedAt && (
+                    <div className="p-3 bg-secondary/50 border border-border rounded-xl">
+                      <p className="text-xs text-muted-foreground mb-0.5">Kargoya Verildi</p>
+                      <p className="text-sm font-semibold text-white">{fmtDate(order.shippedAt)}</p>
+                    </div>
+                  )}
+                  {order.deliveredAt && (
+                    <div className="p-3 bg-green-500/10 border border-green-500/20 rounded-xl">
+                      <p className="text-xs text-muted-foreground mb-0.5">Teslim Edildi</p>
+                      <p className="text-sm font-semibold text-green-400">{fmtDate(order.deliveredAt)}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Teslim Edildi button */}
+                {order.status === "shipped" && (
+                  <button
+                    onClick={doTeslimEdildi}
+                    disabled={deliverSaving}
+                    className="self-start flex items-center gap-2 px-5 py-2.5 bg-green-500 hover:bg-green-600 text-white rounded-xl text-sm font-bold disabled:opacity-50 transition-colors shadow-lg shadow-green-500/20"
+                  >
+                    {deliverSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackageCheck className="w-4 h-4" />}
+                    Teslim Edildi Olarak İşaretle
+                  </button>
+                )}
+
+                {order.status === "delivered" && (
+                  <div className="flex items-center gap-2 text-sm text-green-400 font-semibold">
+                    <CalendarCheck className="w-4 h-4" />
+                    Sipariş teslim edildi
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* No cargo info yet for non-relevant statuses */}
+            {["pending", "cancelled"].includes(order.status) && (
+              <p className="text-sm text-muted-foreground italic">
+                {order.status === "cancelled" ? "İptal edilen sipariş." : "Sipariş henüz kargoya verilmedi."}
+              </p>
+            )}
+          </div>
 
           {/* Status change */}
           <div className="p-6">

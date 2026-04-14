@@ -12,6 +12,11 @@ export const ordersTable = pgTable("orders", {
   totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull().default("0"),
   warehouseId: integer("warehouse_id"),
   notes: text("notes"),
+  // Sevkiyat / Kargo takibi
+  cargoCompany: text("cargo_company"),          // Yurtiçi, Aras, MNG, PTT, Sürat, vb.
+  cargoTrackingNo: text("cargo_tracking_no"),   // Kargo takip numarası
+  shippedAt: timestamp("shipped_at"),            // Kargoya verilme tarihi
+  deliveredAt: timestamp("delivered_at"),        // Teslim edilme tarihi
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

@@ -15,6 +15,10 @@ async function getOrderWithItems(orderId: number) {
     totalAmount: ordersTable.totalAmount,
     warehouseId: ordersTable.warehouseId,
     notes: ordersTable.notes,
+    cargoCompany: ordersTable.cargoCompany,
+    cargoTrackingNo: ordersTable.cargoTrackingNo,
+    shippedAt: ordersTable.shippedAt,
+    deliveredAt: ordersTable.deliveredAt,
     createdAt: ordersTable.createdAt,
     updatedAt: ordersTable.updatedAt,
     warehouseName: warehousesTable.name,
@@ -182,7 +186,8 @@ router.get("/:id", async (req, res) => {
 router.put("/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const { status, notes, platform, customerName, customerAddress, warehouseId, items } = req.body;
+    const { status, notes, platform, customerName, customerAddress, warehouseId, items,
+            cargoCompany, cargoTrackingNo, shippedAt, deliveredAt } = req.body;
 
     const updateFields: any = { updatedAt: new Date() };
     if (status !== undefined) updateFields.status = status;
@@ -191,6 +196,22 @@ router.put("/:id", async (req, res) => {
     if (customerName !== undefined) updateFields.customerName = customerName;
     if (customerAddress !== undefined) updateFields.customerAddress = customerAddress;
     if (warehouseId !== undefined) updateFields.warehouseId = warehouseId || null;
+
+    // Cargo / shipment fields
+    if (cargoCompany !== undefined) updateFields.cargoCompany = cargoCompany || null;
+    if (cargoTrackingNo !== undefined) updateFields.cargoTrackingNo = cargoTrackingNo || null;
+    if (shippedAt !== undefined) updateFields.shippedAt = shippedAt ? new Date(shippedAt) : null;
+    if (deliveredAt !== undefined) updateFields.deliveredAt = deliveredAt ? new Date(deliveredAt) : null;
+
+    // Auto-set timestamps on status transitions
+    if (status === "shipped" && shippedAt === undefined) {
+      const [cur] = await db.select({ shippedAt: ordersTable.shippedAt }).from(ordersTable).where(eq(ordersTable.id, id));
+      if (!cur?.shippedAt) updateFields.shippedAt = new Date();
+    }
+    if (status === "delivered" && deliveredAt === undefined) {
+      const [cur] = await db.select({ deliveredAt: ordersTable.deliveredAt }).from(ordersTable).where(eq(ordersTable.id, id));
+      if (!cur?.deliveredAt) updateFields.deliveredAt = new Date();
+    }
 
     if (items !== undefined && Array.isArray(items)) {
       let totalAmount = 0;
