@@ -6,21 +6,28 @@ import { syncAmazonOrders } from "./routes/amazon";
 import { syncIkasOrders } from "./routes/ikas";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
-import { count } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { hashPassword } from "./middleware/auth";
+
+const ADMIN_EMAIL = "kumrufirat@hotmail.com";
 
 async function ensureAdminUser() {
   try {
-    const [row] = await db.select({ total: count() }).from(usersTable);
-    if (row && row.total === 0) {
+    const existing = await db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.email, ADMIN_EMAIL))
+      .limit(1);
+
+    if (existing.length === 0) {
       await db.insert(usersTable).values({
         name: "Admin",
-        email: "kumrufirat@hotmail.com",
+        email: ADMIN_EMAIL,
         role: "admin",
         passwordHash: hashPassword("Nak150610*."),
         isActive: true,
       });
-      logger.info("Admin kullanıcı oluşturuldu: kumrufirat@hotmail.com");
+      logger.info(`Admin kullanıcı oluşturuldu: ${ADMIN_EMAIL}`);
     }
   } catch (err) {
     logger.warn({ err }, "Admin kullanıcı kontrolü başarısız");
