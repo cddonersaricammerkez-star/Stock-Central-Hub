@@ -4,6 +4,28 @@ import { syncTrendyolOrders } from "./routes/trendyol";
 import { syncHepsiburadaOrders } from "./routes/hepsiburada";
 import { syncAmazonOrders } from "./routes/amazon";
 import { syncIkasOrders } from "./routes/ikas";
+import { db } from "@workspace/db";
+import { usersTable } from "@workspace/db";
+import { count } from "drizzle-orm";
+import { hashPassword } from "./middleware/auth";
+
+async function ensureAdminUser() {
+  try {
+    const [row] = await db.select({ total: count() }).from(usersTable);
+    if (row && row.total === 0) {
+      await db.insert(usersTable).values({
+        name: "Admin",
+        email: "firatkumru@gmail.com",
+        role: "admin",
+        passwordHash: hashPassword("EliteStok2026!"),
+        isActive: true,
+      });
+      logger.info("Admin kullanıcı oluşturuldu: firatkumru@gmail.com");
+    }
+  } catch (err) {
+    logger.warn({ err }, "Admin kullanıcı kontrolü başarısız");
+  }
+}
 
 const rawPort = process.env["PORT"];
 
@@ -26,6 +48,8 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  ensureAdminUser();
 
   const SYNC_INTERVAL_MS = 30 * 60 * 1000;
 
