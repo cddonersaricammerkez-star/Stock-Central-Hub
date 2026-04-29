@@ -15,12 +15,12 @@ async function ensureAdminUser() {
     if (row && row.total === 0) {
       await db.insert(usersTable).values({
         name: "Admin",
-        email: "firatkumru@gmail.com",
+        email: "kumrufirat@hotmail.com",
         role: "admin",
-        passwordHash: hashPassword("EliteStok2026!"),
+        passwordHash: hashPassword("Nak150610*."),
         isActive: true,
       });
-      logger.info("Admin kullanıcı oluşturuldu: firatkumru@gmail.com");
+      logger.info("Admin kullanıcı oluşturuldu: kumrufirat@hotmail.com");
     }
   } catch (err) {
     logger.warn({ err }, "Admin kullanıcı kontrolü başarısız");
